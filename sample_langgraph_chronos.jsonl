@@ -1,0 +1,1 @@
+{"step_index": 0, "source": "MODEL", "type": "LANGGRAPH_NODE_STEP", "role": "LangGraph::PlannerAgent", "created_at": "2026-10-09T23:30:35.648654+00:00", "content": {"input_state": {"query": "Synthesize Q3 market trend"}, "output_state": {"plan": ["fetch_news", "summarize_sentiment"]}}, "thinking": "Query requires multi-source web retrieval and sentiment extraction."}

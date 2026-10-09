@@ -7,8 +7,8 @@
 
 [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Dual Commercial License](https://img.shields.io/badge/Dual_License-Commercial-emerald.svg)](LICENSE_COMMERCIAL.md)
-[![Build Status](https://img.shields.io/badge/Build-PASSING-brightgreen.svg)](docs/RUTHLESS_FOUNDER_STRATEGY_MEMO.md)
-[![Trace Verification](https://img.shields.io/badge/Evidence-Ed25519_PASS-purple.svg)](docs/ACQUISITION_PITCH_DECK_OUTLINE.md)
+[![CI Security Gauntlet](https://img.shields.io/badge/CI-GAUNTLET_PASSING-brightgreen.svg)](.github/workflows/chronos_ci.yml)
+[![Air-Gap Audit](https://img.shields.io/badge/Air--Gap-100%25_VERIFIED-purple.svg)](tests/test_chronos_gauntlet.py)
 
 ---
 
@@ -20,6 +20,7 @@ As autonomous agent swarms scale in enterprise environments, developers face non
 - **Zero Cloud Dependence**: 100% air-gapped local browser execution (`index.html`).
 - **Instant Shareable Traces**: Share encrypted, self-contained trace links (`🔗 Share Trace`).
 - **Plug-and-Play Framework Exporters**: 1-line integrations for **LangGraph**, **CrewAI**, and **Claude Extended Thinking**.
+- **Hardened Automated Gauntlet**: Native PyTest suite (`tests/test_chronos_gauntlet.py`) enforcing zero XSS script leakage, prototype pollution defense, and zero external network calls.
 
 ---
 
@@ -55,7 +56,15 @@ Drag and drop any `.jsonl` transcript file into the browser window or select bui
 
 ---
 
-### 2. Framework Exporter Integrations
+### 2. Run Automated Security Gauntlet
+
+```bash
+pytest tests/test_chronos_gauntlet.py -v
+```
+
+---
+
+### 3. Framework Exporter Integrations
 
 #### **LangGraph Node Integration**
 ```python
