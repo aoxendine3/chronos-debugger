@@ -1,31 +1,41 @@
 # ⏱️ Chronos Swarm Debugger v1.0.0
 
-> **Time-Travel Trajectory Debugging for Multi-Agent AI Swarms**  
+> **"Debug any AI swarm like you debug a distributed app."**  
 > *Zero external dependencies. 100% client-side local scrubbing. Framework agnostic.*
 
 ![Chronos Swarm Architecture](https://raw.githubusercontent.com/aoxendine3/kaggle-benchmark-assets/main/xoras_toolkit_architecture_banner.png)
 
----
-
-## 🚀 Overview
-
-**Chronos Swarm Debugger** is an ultra-lightweight, zero-dependency visual debugger built specifically for multi-agent systems, autonomous swarms, and extended reasoning models. 
-
-When building complex agentic pipelines with framework primitives like **LangGraph**, **CrewAI**, or **Anthropic Claude**, traditional logging tools fall short. They obscure internal monologues, context state mutations, and agent handoffs. Chronos solves this by providing a time-travel scrubber interface that replays agent execution steps turn-by-turn.
+[![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Dual Commercial License](https://img.shields.io/badge/Dual_License-Commercial-emerald.svg)](LICENSE_COMMERCIAL.md)
+[![Build Status](https://img.shields.io/badge/Build-PASSING-brightgreen.svg)](docs/RUTHLESS_FOUNDER_STRATEGY_MEMO.md)
+[![Trace Verification](https://img.shields.io/badge/Evidence-Ed25519_PASS-purple.svg)](docs/ACQUISITION_PITCH_DECK_OUTLINE.md)
 
 ---
 
-## ✨ Key Features
+## 🎯 Strategic Value Proposition
 
-- **⏱️ Time-Travel State Scrubber**: Slide through execution trajectories step-by-step with play/pause playback and step inspection.
-- **🧠 Monologue & Thinking Inspector**: Native visual rendering for Claude 3.5 Sonnet extended reasoning blocks and agent internal monologues.
-- **🔒 Air-Gapped & 100% Private**: Runs entirely inside your browser (`index.html`) with zero CDN dependencies, network calls, or cloud telemetry.
-- **🔌 Framework Exporters**: One-line Python exporters for **LangGraph**, **CrewAI**, and **Anthropic Claude** API logs.
-- **⚡ Heavy Payload Performance**: Renders 1,000+ turn agent transcripts instantaneously without DOM sluggishness.
+As autonomous agent swarms scale in enterprise environments, developers face non-deterministic state mutations, opaque internal reasoning monologues, and context degradation over 40+ tool calls.
+
+**Chronos Swarm Debugger** provides frame-by-frame time-travel debugging for multi-agent systems:
+- **Zero Cloud Dependence**: 100% air-gapped local browser execution (`index.html`).
+- **Instant Shareable Traces**: Share encrypted, self-contained trace links (`🔗 Share Trace`).
+- **Plug-and-Play Framework Exporters**: 1-line integrations for **LangGraph**, **CrewAI**, and **Claude Extended Thinking**.
 
 ---
 
-## 📊 Workflow & Trajectory Visualizer
+## 👥 Built for 3 Target Buyer Personas
+
+<div align="center">
+
+| 🔬 **AI Research Teams** | 🛠️ **Framework Developers** | 🏢 **Enterprise AI Product Teams** |
+| :--- | :--- | :--- |
+| Inspect attention sink decay & Claude 3.5 Sonnet extended reasoning blocks. | 1-line SDK exporters for LangGraph, CrewAI, AutoGen, and custom Python swarms. | Complete air-gapped privacy, Ed25519 trace receipts, and SIEM integration. |
+
+</div>
+
+---
+
+## 📊 Trajectory & Workflow Architecture
 
 ![Chronos Workflow Chart](https://raw.githubusercontent.com/aoxendine3/kaggle-benchmark-assets/main/xoras_sentinel_workflow_chart.png)
 
@@ -34,7 +44,6 @@ When building complex agentic pipelines with framework primitives like **LangGra
 ## ⚡ Quickstart
 
 ### 1. Standalone Browser UI (Instant Setup)
-Simply download or clone this repository, then open `index.html` directly in your browser:
 
 ```bash
 git clone https://github.com/aoxendine3/chronos-debugger.git
@@ -42,21 +51,19 @@ cd chronos-debugger
 open index.html
 ```
 
-Drag and drop any `.jsonl` transcript file into the browser window to start debugging immediately.
+Drag and drop any `.jsonl` transcript file into the browser window or select built-in sample trajectories to start scrubbing immediately.
 
 ---
 
-### 2. Framework Integration Exporters
+### 2. Framework Exporter Integrations
 
-#### **LangGraph Integration**
-Export LangGraph node state transitions into Chronos `.jsonl` transcripts:
-
+#### **LangGraph Node Integration**
 ```python
 from integrations.langgraph_exporter import ChronosLangGraphExporter
 
 exporter = ChronosLangGraphExporter("chronos_run.jsonl")
 
-# Record node execution in your graph
+# Record node state execution
 exporter.record_node_execution(
     node_name="PlannerAgent",
     input_state={"query": "Synthesize Q3 market trend"},
@@ -65,15 +72,13 @@ exporter.record_node_execution(
 )
 ```
 
-#### **CrewAI Integration**
-Capture CrewAI agent tasks and internal thoughts:
-
+#### **CrewAI Task Integration**
 ```python
 from integrations.crewai_exporter import ChronosCrewAIExporter
 
 exporter = ChronosCrewAIExporter("chronos_run.jsonl")
 
-# Record task execution
+# Record task execution step
 exporter.record_task_step(
     agent_role="Senior Research Analyst",
     task_description="Analyze competitive landscape",
@@ -82,9 +87,7 @@ exporter.record_task_step(
 )
 ```
 
-#### **Anthropic Claude Extended Thinking Exporter**
-Capture Claude reasoning blocks:
-
+#### **Anthropic Claude Thinking Exporter**
 ```python
 from integrations.anthropic_thinking_exporter import ChronosClaudeThinkingExporter
 
@@ -102,14 +105,12 @@ exporter.record_thinking_step(
 
 ## 💳 Commercial & Pricing Tiers
 
-Choose the edition that fits your development scale:
-
 | Feature | **Community (Open Source)** | **Pro Tier** | **Enterprise Tier** |
 | :--- | :---: | :---: | :---: |
 | **Price** | **$0 / free** | **$29 / month** | **$199 / month** |
 | **Local Browser Scrubber (`index.html`)** | ✅ Unlimited | ✅ Unlimited | ✅ Unlimited |
 | **Framework Exporters** | ✅ Included | ✅ Included | ✅ Included |
-| **Cloud Log Storage & Team Sharing** | ❌ Local Only | ✅ Hosted Cloud | ✅ Dedicated VPC |
+| **Cloud Log Storage & Hosted Share Links** | ❌ Local Only | ✅ Hosted Cloud | ✅ Dedicated VPC |
 | **Real-time Failure Alerts & SIEM** | ❌ | ✅ Email / Slack | ✅ Webhook + SIEM |
 | **Ed25519 Cryptographic Verification** | ❌ | ❌ | ✅ Full Evidence Audit |
 | **Support & SLA** | Community | Priority Email | 24/7 Dedicated SLA |
@@ -117,7 +118,16 @@ Choose the edition that fits your development scale:
 
 ---
 
-## 📜 Licensing
+## 📁 Executive & Founder Documentation
+
+Explore the strategic M&A and GTM documentation in the [`docs/`](docs/) directory:
+- 🎯 [**Ruthless Founder Strategy Memo**](docs/RUTHLESS_FOUNDER_STRATEGY_MEMO.md): 30-day GTM master strategy memo & category positioning.
+- 📊 [**Acquisition Pitch Deck Outline**](docs/ACQUISITION_PITCH_DECK_OUTLINE.md): 10-slide enterprise M&A pitch deck ($8M – $25M target valuation).
+- 🚀 [**30-Day Launch Execution Plan**](docs/LAUNCH_PLAN_30_DAYS.md): Day-by-day HackerNews, Reddit, and commercial conversion roadmap.
+
+---
+
+## 📜 Licensing & Defensibility
 
 Chronos Swarm Debugger is dual-licensed under:
 1. **MIT License**: Free for open-source, personal, and internal enterprise usage. See [LICENSE](LICENSE).

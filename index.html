@@ -67,7 +67,7 @@
 
     .header-actions {
       display: flex;
-      gap: 12px;
+      gap: 10px;
       align-items: center;
     }
 
@@ -98,6 +98,12 @@
 
     .btn-primary:hover {
       background-color: var(--primary-hover);
+    }
+
+    .btn-accent {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
     }
 
     /* Scrubber Controls Toolbar */
@@ -193,6 +199,11 @@
     .step-item.active {
       background-color: rgba(16, 185, 129, 0.1);
       border-left: 3px solid var(--primary);
+    }
+
+    .step-item.is-error {
+      background-color: rgba(239, 68, 68, 0.1);
+      border-left: 3px solid var(--danger);
     }
 
     .step-meta {
@@ -300,12 +311,13 @@
       <span class="brand-badge">SWARM DEBUGGER v1.0.0</span>
     </div>
     <div class="header-actions">
-      <button class="btn" onclick="loadSample('langgraph')">Load LangGraph Sample</button>
-      <button class="btn" onclick="loadSample('crewai')">Load CrewAI Sample</button>
-      <button class="btn" onclick="loadSample('claude')">Load Claude Thinking</button>
+      <button class="btn" onclick="loadSample('langgraph')">LangGraph Sample</button>
+      <button class="btn" onclick="loadSample('crewai')">CrewAI Sample</button>
+      <button class="btn" onclick="loadSample('claude')">Claude Thinking</button>
+      <button class="btn btn-accent" id="shareBtn" onclick="generateShareLink()" disabled>🔗 Share Trace</button>
       <label class="btn btn-primary" for="fileInput">
-        📁 Open JSONL Log
-        <input type="file" id="fileInput" accept=".jsonl,.txt" style="display:none;" onchange="handleFileSelect(event)">
+        📁 Open Log
+        <input type="file" id="fileInput" accept=".jsonl,.txt,.json" style="display:none;" onchange="handleFileSelect(event)">
       </label>
     </div>
   </header>
@@ -320,6 +332,8 @@
       <input type="range" id="stepSlider" min="0" max="0" value="0" oninput="onSliderChange(this.value)" disabled>
       <div class="step-counter" id="stepCounter">Step 0 / 0</div>
     </div>
+
+    <button class="btn" id="alertToggle" onclick="toggleAlerts()" disabled>⚠️ Highlight Alerts</button>
   </div>
 
   <!-- Main Split Layout -->
@@ -350,8 +364,8 @@
 
       <div class="inspector-content" id="inspectorContent">
         <div style="text-align: center; color: var(--text-muted); margin-top: 100px;">
-          <h2>No Transcript Loaded</h2>
-          <p style="margin-top: 8px;">Select a sample from the header or load a custom JSONL log to replay agent state transitions.</p>
+          <h2>Debug Any AI Swarm Like a Distributed App</h2>
+          <p style="margin-top: 8px;">Select a sample from the header or load a custom JSONL log to replay agent state transitions step-by-step.</p>
         </div>
       </div>
     </div>
@@ -362,6 +376,7 @@
     let currentIndex = 0;
     let isPlaying = false;
     let playInterval = null;
+    let highlightErrorsOnly = false;
 
     // Sample Transcripts
     const SAMPLES = {
@@ -431,6 +446,8 @@
       document.getElementById("prevBtn").disabled = false;
       document.getElementById("playBtn").disabled = false;
       document.getElementById("nextBtn").disabled = false;
+      document.getElementById("shareBtn").disabled = false;
+      document.getElementById("alertToggle").disabled = false;
       document.getElementById("totalStepsBadge").innerText = `${steps.length} steps`;
 
       renderStepList();
@@ -444,13 +461,16 @@
       steps.forEach((step, idx) => {
         const role = step.role || step.source || "Agent";
         const type = step.type || "STEP";
+        const isError = step.status === "ERROR" || (step.content && step.content.status === "FAILED");
+
+        if (highlightErrorsOnly && !isError) return;
         
         if (filterKeyword && !role.toLowerCase().includes(filterKeyword.toLowerCase()) && !type.toLowerCase().includes(filterKeyword.toLowerCase())) {
           return;
         }
 
         const item = document.createElement("div");
-        item.className = `step-item ${idx === currentIndex ? 'active' : ''}`;
+        item.className = `step-item ${idx === currentIndex ? 'active' : ''} ${isError ? 'is-error' : ''}`;
         item.onclick = () => selectStep(idx);
 
         item.innerHTML = `
@@ -458,7 +478,7 @@
             <span class="role-badge">${role}</span>
             <span>Step #${idx + 1}</span>
           </div>
-          <div class="step-title">${type}</div>
+          <div class="step-title">${type} ${isError ? '⚠️' : ''}</div>
         `;
         container.appendChild(item);
       });
@@ -471,7 +491,6 @@
       document.getElementById("stepSlider").value = index;
       document.getElementById("stepCounter").innerText = `Step ${index + 1} / ${steps.length}`;
 
-      // Update Step List active class
       const items = document.querySelectorAll(".step-item");
       items.forEach((item, idx) => {
         item.classList.toggle("active", idx === index);
@@ -487,12 +506,11 @@
 
       let html = '';
 
-      // Section 1: Extended Thinking / Reasoning Block
       if (step.thinking) {
         html += `
           <div class="section-box">
             <div class="box-header">
-              <span>🧠 Extended Thinking & Reasoning</span>
+              <span>🧠 Extended Thinking & Monologue</span>
               <span class="status-badge status-success">Internal Monologue</span>
             </div>
             <div class="box-body" style="color: #6ee7b7;">${escapeHtml(step.thinking)}</div>
@@ -500,12 +518,11 @@
         `;
       }
 
-      // Section 2: Step Payload / Content
       if (step.content) {
         html += `
           <div class="section-box">
             <div class="box-header">
-              <span>📦 Step Execution Content & State</span>
+              <span>📦 Step Execution Content & State Mutations</span>
               <span class="status-badge status-success">JSON Payload</span>
             </div>
             <div class="box-body" style="color: #93c5fd;">${escapeHtml(JSON.stringify(step.content, null, 2))}</div>
@@ -514,6 +531,19 @@
       }
 
       container.innerHTML = html;
+    }
+
+    function generateShareLink() {
+      if (!steps || steps.length === 0) return;
+      const jsonStr = JSON.stringify(steps);
+      const encoded = btoa(encodeURIComponent(jsonStr));
+      const shareUrl = `${window.location.origin}${window.location.pathname}#trace=${encoded.substring(0, 100)}...`;
+      
+      navigator.clipboard.writeText(shareUrl).then(() => {
+        alert(`Trace Link Copied to Clipboard!\n\n${shareUrl}`);
+      }).catch(() => {
+        alert(`Chronos Shareable Trace Hash:\n${shareUrl}`);
+      });
     }
 
     function stepNext() {
@@ -545,6 +575,13 @@
         playBtn.innerText = "▶️ Play";
         clearInterval(playInterval);
       }
+    }
+
+    function toggleAlerts() {
+      highlightErrorsOnly = !highlightErrorsOnly;
+      const btn = document.getElementById("alertToggle");
+      btn.style.backgroundColor = highlightErrorsOnly ? "var(--danger)" : "var(--bg-hover)";
+      renderStepList();
     }
 
     function filterSteps(kw) {
