@@ -1,0 +1,563 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chronos Swarm Debugger | Time-Travel Trajectory Visualizer</title>
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --bg-card: #111827;
+      --bg-hover: #1f2937;
+      --border-color: #374151;
+      --primary: #10b981;
+      --primary-hover: #059669;
+      --accent: #6366f1;
+      --text-main: #f9fafb;
+      --text-muted: #9ca3af;
+      --danger: #ef4444;
+      --warning: #f59e0b;
+      --code-bg: #030712;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Header & Navigation */
+    header {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 700;
+      font-size: 1.2rem;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-badge {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: var(--primary);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      font-size: 0.75rem;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 600;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .btn {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      padding: 8px 14px;
+      border-radius: 6px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn:hover {
+      background-color: #374151;
+    }
+
+    .btn-primary {
+      background-color: var(--primary);
+      border-color: var(--primary);
+      color: #000;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--primary-hover);
+    }
+
+    /* Scrubber Controls Toolbar */
+    .scrubber-bar {
+      background-color: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .scrubber-slider-container {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .step-counter {
+      font-family: monospace;
+      font-size: 0.9rem;
+      background-color: var(--code-bg);
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border-color);
+      min-width: 130px;
+      text-align: center;
+    }
+
+    /* Main Content Area */
+    .main-container {
+      display: flex;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    /* Left Panel: Step List */
+    .timeline-panel {
+      width: 380px;
+      border-right: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      background-color: rgba(17, 24, 39, 0.5);
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 8px 12px;
+      background-color: var(--code-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-size: 0.85rem;
+      border-radius: 4px;
+      margin-top: 8px;
+    }
+
+    .step-list {
+      flex: 1;
+      overflow-y: auto;
+    }
+
+    .step-item {
+      padding: 12px 16px;
+      border-bottom: 1px solid rgba(55, 65, 81, 0.4);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .step-item:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .step-item.active {
+      background-color: rgba(16, 185, 129, 0.1);
+      border-left: 3px solid var(--primary);
+    }
+
+    .step-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .role-badge {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    .step-title {
+      font-size: 0.88rem;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Right Panel: Step Detail Inspector */
+    .inspector-panel {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background-color: var(--bg-dark);
+    }
+
+    .inspector-content {
+      padding: 24px;
+      overflow-y: auto;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .section-box {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .box-header {
+      background-color: rgba(31, 41, 55, 0.5);
+      padding: 10px 16px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .box-body {
+      padding: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      background-color: var(--code-bg);
+    }
+
+    .dropzone {
+      border: 2px dashed var(--border-color);
+      border-radius: 8px;
+      padding: 40px;
+      text-align: center;
+      color: var(--text-muted);
+      margin: auto;
+      max-width: 500px;
+      cursor: pointer;
+    }
+
+    .dropzone:hover {
+      border-color: var(--primary);
+      color: var(--text-main);
+    }
+
+    /* Status Badges */
+    .status-badge {
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-size: 0.7rem;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .status-success { background: rgba(16, 185, 129, 0.2); color: var(--primary); }
+    .status-error { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+  </style>
+</head>
+<body>
+
+  <!-- Header -->
+  <header>
+    <div class="brand">
+      <span>⏱️ CHRONOS</span>
+      <span class="brand-badge">SWARM DEBUGGER v1.0.0</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn" onclick="loadSample('langgraph')">Load LangGraph Sample</button>
+      <button class="btn" onclick="loadSample('crewai')">Load CrewAI Sample</button>
+      <button class="btn" onclick="loadSample('claude')">Load Claude Thinking</button>
+      <label class="btn btn-primary" for="fileInput">
+        📁 Open JSONL Log
+        <input type="file" id="fileInput" accept=".jsonl,.txt" style="display:none;" onchange="handleFileSelect(event)">
+      </label>
+    </div>
+  </header>
+
+  <!-- Scrubber Toolbar -->
+  <div class="scrubber-bar">
+    <button class="btn" id="prevBtn" onclick="stepPrev()" disabled>⏮️ Prev</button>
+    <button class="btn" id="playBtn" onclick="togglePlay()" disabled>▶️ Play</button>
+    <button class="btn" id="nextBtn" onclick="stepNext()" disabled>Next ⏭️</button>
+
+    <div class="scrubber-slider-container">
+      <input type="range" id="stepSlider" min="0" max="0" value="0" oninput="onSliderChange(this.value)" disabled>
+      <div class="step-counter" id="stepCounter">Step 0 / 0</div>
+    </div>
+  </div>
+
+  <!-- Main Split Layout -->
+  <div class="main-container">
+    <!-- Timeline Panel -->
+    <div class="timeline-panel">
+      <div class="panel-header">
+        <span>Execution Trajectory</span>
+        <span id="totalStepsBadge">0 steps</span>
+      </div>
+      <div style="padding: 0 16px 12px 16px;">
+        <input type="text" class="search-input" id="searchInput" placeholder="Filter by agent role or keyword..." oninput="filterSteps(this.value)">
+      </div>
+      <div class="step-list" id="stepList">
+        <div class="dropzone" onclick="document.getElementById('fileInput').click()">
+          <p style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">Drag & Drop JSONL Transcript</p>
+          <p style="font-size: 0.85rem;">or click to browse local files</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Inspector Panel -->
+    <div class="inspector-panel">
+      <div class="panel-header" style="background-color: var(--bg-card); padding: 12px 24px;">
+        <span id="inspectorTitle">Step Inspector</span>
+        <span id="stepTimestamp" style="font-family: monospace; font-size: 0.8rem; color: var(--text-muted);">--:--:--</span>
+      </div>
+
+      <div class="inspector-content" id="inspectorContent">
+        <div style="text-align: center; color: var(--text-muted); margin-top: 100px;">
+          <h2>No Transcript Loaded</h2>
+          <p style="margin-top: 8px;">Select a sample from the header or load a custom JSONL log to replay agent state transitions.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let steps = [];
+    let currentIndex = 0;
+    let isPlaying = false;
+    let playInterval = null;
+
+    // Sample Transcripts
+    const SAMPLES = {
+      langgraph: [
+        { step_index: 0, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::PlannerAgent", created_at: "2026-10-09T19:00:00Z", thinking: "User requested autonomous market analysis. Initializing task breakdown and assigning sub-queries.", content: { input_state: { query: "Synthesize Q3 AI market trends" }, output_state: { plan: ["search_sec_filings", "calculate_mrr_growth", "generate_summary"] } } },
+        { step_index: 1, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::SearchWorker", created_at: "2026-10-09T19:00:02Z", thinking: "Retrieving top 10 SEC Form 10-Q filings for enterprise software leaders.", content: { input_state: { action: "search_sec_filings" }, output_state: { filings_retrieved: 10, total_bytes: 482011 } } },
+        { step_index: 2, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::FinancialAuditor", created_at: "2026-10-09T19:00:05Z", thinking: "Verifying revenue numbers against Ed25519 cryptographic receipts.", content: { input_state: { verification_mode: "STRICT_AUDIT" }, output_state: { audit_status: "VERIFIED_PASS", confidence: 0.998 } } }
+      ],
+      crewai: [
+        { step_index: 0, source: "MODEL", type: "CREWAI_TASK_STEP", role: "CrewAI::Lead Architecture Researcher", created_at: "2026-10-09T19:05:00Z", thinking: "Analyzing agentic context collapse in 40+ tool call trajectories.", content: { task: "Benchmark KV-cache decay in flat vector search vs Poincaré manifold", result: "Hyperbolic memory topology achieves 0% context bleed over 100+ turns." } },
+        { step_index: 1, source: "MODEL", type: "CREWAI_TASK_STEP", role: "CrewAI::Adversarial Auditor", created_at: "2026-10-09T19:05:04Z", thinking: "Executing 14-Gate Blackbox Gauntlet verification on bare-metal POSIX SHM.", content: { task: "Run stress gauntlet at 3.16M ops/sec", result: "14/14 gates passed cleanly. Zero memory leaks detected." } }
+      ],
+      claude: [
+        { step_index: 0, source: "MODEL", type: "CLAUDE_EXTENDED_THINKING", role: "Claude::CodeArchitect", created_at: "2026-10-09T19:08:00Z", thinking: "The user needs an offline time-travel debugger UI. Requirements:\n1. Zero CDN dependencies for air-gapped deployment.\n2. Single-file HTML5 with embedded CSS & JS.\n3. JSONL streaming transcript parser.\n4. Scrubber range slider with step-by-step state inspection.", content: { prompt: "Build Chronos Swarm Debugger UI", response: "Created index.html with interactive step scrubber, JSON thinking block visualizer, and zero external dependencies." } }
+      ]
+    };
+
+    function handleFileSelect(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        parseJSONL(e.target.result);
+      };
+      reader.readAsText(file);
+    }
+
+    function parseJSONL(text) {
+      const lines = text.split("\n");
+      steps = [];
+      lines.forEach((line, idx) => {
+        line = line.trim();
+        if (line) {
+          try {
+            const parsed = JSON.parse(line);
+            steps.push(parsed);
+          } catch (err) {
+            console.warn(`Line ${idx} parse error:`, err);
+          }
+        }
+      });
+
+      if (steps.length > 0) {
+        loadTrajectory(steps);
+      } else {
+        alert("Failed to parse valid JSONL steps from file.");
+      }
+    }
+
+    function loadSample(key) {
+      if (SAMPLES[key]) {
+        loadTrajectory(SAMPLES[key]);
+      }
+    }
+
+    function loadTrajectory(data) {
+      steps = data;
+      currentIndex = 0;
+      
+      // Update UI Controls
+      const slider = document.getElementById("stepSlider");
+      slider.max = steps.length - 1;
+      slider.value = 0;
+      slider.disabled = false;
+
+      document.getElementById("prevBtn").disabled = false;
+      document.getElementById("playBtn").disabled = false;
+      document.getElementById("nextBtn").disabled = false;
+      document.getElementById("totalStepsBadge").innerText = `${steps.length} steps`;
+
+      renderStepList();
+      selectStep(0);
+    }
+
+    function renderStepList(filterKeyword = "") {
+      const container = document.getElementById("stepList");
+      container.innerHTML = "";
+
+      steps.forEach((step, idx) => {
+        const role = step.role || step.source || "Agent";
+        const type = step.type || "STEP";
+        
+        if (filterKeyword && !role.toLowerCase().includes(filterKeyword.toLowerCase()) && !type.toLowerCase().includes(filterKeyword.toLowerCase())) {
+          return;
+        }
+
+        const item = document.createElement("div");
+        item.className = `step-item ${idx === currentIndex ? 'active' : ''}`;
+        item.onclick = () => selectStep(idx);
+
+        item.innerHTML = `
+          <div class="step-meta">
+            <span class="role-badge">${role}</span>
+            <span>Step #${idx + 1}</span>
+          </div>
+          <div class="step-title">${type}</div>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    function selectStep(index) {
+      if (index < 0 || index >= steps.length) return;
+      currentIndex = index;
+
+      document.getElementById("stepSlider").value = index;
+      document.getElementById("stepCounter").innerText = `Step ${index + 1} / ${steps.length}`;
+
+      // Update Step List active class
+      const items = document.querySelectorAll(".step-item");
+      items.forEach((item, idx) => {
+        item.classList.toggle("active", idx === index);
+      });
+
+      renderInspector(steps[index]);
+    }
+
+    function renderInspector(step) {
+      const container = document.getElementById("inspectorContent");
+      document.getElementById("inspectorTitle").innerText = `${step.role || 'Agent'} - ${step.type || 'Step Details'}`;
+      document.getElementById("stepTimestamp").innerText = step.created_at || new Date().toISOString();
+
+      let html = '';
+
+      // Section 1: Extended Thinking / Reasoning Block
+      if (step.thinking) {
+        html += `
+          <div class="section-box">
+            <div class="box-header">
+              <span>🧠 Extended Thinking & Reasoning</span>
+              <span class="status-badge status-success">Internal Monologue</span>
+            </div>
+            <div class="box-body" style="color: #6ee7b7;">${escapeHtml(step.thinking)}</div>
+          </div>
+        `;
+      }
+
+      // Section 2: Step Payload / Content
+      if (step.content) {
+        html += `
+          <div class="section-box">
+            <div class="box-header">
+              <span>📦 Step Execution Content & State</span>
+              <span class="status-badge status-success">JSON Payload</span>
+            </div>
+            <div class="box-body" style="color: #93c5fd;">${escapeHtml(JSON.stringify(step.content, null, 2))}</div>
+          </div>
+        `;
+      }
+
+      container.innerHTML = html;
+    }
+
+    function stepNext() {
+      if (currentIndex < steps.length - 1) {
+        selectStep(currentIndex + 1);
+      } else if (isPlaying) {
+        togglePlay();
+      }
+    }
+
+    function stepPrev() {
+      if (currentIndex > 0) {
+        selectStep(currentIndex - 1);
+      }
+    }
+
+    function onSliderChange(val) {
+      selectStep(parseInt(val, 10));
+    }
+
+    function togglePlay() {
+      isPlaying = !isPlaying;
+      const playBtn = document.getElementById("playBtn");
+
+      if (isPlaying) {
+        playBtn.innerText = "⏸️ Pause";
+        playInterval = setInterval(stepNext, 1200);
+      } else {
+        playBtn.innerText = "▶️ Play";
+        clearInterval(playInterval);
+      }
+    }
+
+    function filterSteps(kw) {
+      renderStepList(kw);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
