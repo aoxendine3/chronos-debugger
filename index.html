@@ -382,8 +382,8 @@
     const SAMPLES = {
       langgraph: [
         { step_index: 0, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::PlannerAgent", created_at: "2026-10-09T19:00:00Z", thinking: "User requested autonomous market analysis. Initializing task breakdown and assigning sub-queries.", content: { input_state: { query: "Synthesize Q3 AI market trends" }, output_state: { plan: ["search_sec_filings", "calculate_mrr_growth", "generate_summary"] } } },
-        { step_index: 1, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::SearchWorker", created_at: "2026-10-09T19:00:02Z", thinking: "Retrieving top 10 SEC Form 10-Q filings for enterprise software leaders.", content: { input_state: { action: "search_sec_filings" }, output_state: { filings_retrieved: 10, total_bytes: 482011 } } },
-        { step_index: 2, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::FinancialAuditor", created_at: "2026-10-09T19:00:05Z", thinking: "Verifying revenue numbers against Ed25519 cryptographic receipts.", content: { input_state: { verification_mode: "STRICT_AUDIT" }, output_state: { audit_status: "VERIFIED_PASS", confidence: 0.998 } } }
+        { step_index: 1, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::SearchWorker", created_at: "2026-10-09T19:00:02Z", thinking: "Retrieving top 10 SEC Form 10-Q filings for public software companies.", content: { input_state: { action: "search_sec_filings" }, output_state: { filings_retrieved: 10, total_bytes: 482011 } } },
+        { step_index: 2, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::FinancialAuditor", created_at: "2026-10-09T19:00:05Z", thinking: "Cross-checking extracted revenue figures against source filing totals.", content: { input_state: { verification_mode: "STRICT_AUDIT" }, output_state: { audit_status: "VERIFIED_PASS", confidence: 0.998 } } }
       ],
       crewai: [
         { step_index: 0, source: "MODEL", type: "CREWAI_TASK_STEP", role: "CrewAI::Lead Architecture Researcher", created_at: "2026-10-09T19:05:00Z", thinking: "Analyzing agentic context collapse in 40+ tool call trajectories.", content: { task: "Benchmark KV-cache decay in flat vector search vs Poincaré manifold", result: "Hyperbolic memory topology achieves 0% context bleed over 100+ turns." } },
@@ -475,10 +475,10 @@
 
         item.innerHTML = `
           <div class="step-meta">
-            <span class="role-badge">${role}</span>
+            <span class="role-badge">${escapeHtml(role)}</span>
             <span>Step #${idx + 1}</span>
           </div>
-          <div class="step-title">${type} ${isError ? '⚠️' : ''}</div>
+          <div class="step-title">${escapeHtml(type)} ${isError ? '⚠️' : ''}</div>
         `;
         container.appendChild(item);
       });
@@ -536,15 +536,46 @@
     function generateShareLink() {
       if (!steps || steps.length === 0) return;
       const jsonStr = JSON.stringify(steps);
-      const encoded = btoa(encodeURIComponent(jsonStr));
-      const shareUrl = `${window.location.origin}${window.location.pathname}#trace=${encoded.substring(0, 100)}...`;
-      
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        alert(`Trace Link Copied to Clipboard!\n\n${shareUrl}`);
-      }).catch(() => {
-        alert(`Chronos Shareable Trace Hash:\n${shareUrl}`);
-      });
+      const bytes = new TextEncoder().encode(jsonStr);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const encoded = btoa(bin);
+      if (encoded.length > 65536) {
+        alert("Trace exceeds 64 KB URL fragment limit. Share the .jsonl file directly.");
+        return;
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}#trace=${encoded}`;
+      window.location.hash = `trace=${encoded}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          alert(`Trace link copied to clipboard (${encoded.length} chars).`);
+        }).catch(() => {
+          alert(`Trace URL updated in address bar (${encoded.length} chars).`);
+        });
+      } else {
+        alert(`Trace URL updated in address bar (${encoded.length} chars).`);
+      }
     }
+
+    function loadTraceFromHash() {
+      const hash = window.location.hash || "";
+      if (!hash.startsWith("#trace=")) return;
+      try {
+        const b64 = hash.slice(7);
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          loadTrajectory(parsed);
+        }
+      } catch (err) {
+        console.warn("Invalid #trace hash payload:", err);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", loadTraceFromHash);
 
     function stepNext() {
       if (currentIndex < steps.length - 1) {
@@ -593,7 +624,8 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
   </script>
 </body>

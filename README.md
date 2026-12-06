@@ -1,50 +1,19 @@
-# ⏱️ Chronos Swarm Debugger v1.0.0
-
-> **"Debug any AI swarm like you debug a distributed app."**  
-> *Zero external dependencies. 100% client-side local scrubbing. Framework agnostic.*
-
-![Chronos Swarm Architecture](https://raw.githubusercontent.com/aoxendine3/kaggle-benchmark-assets/main/xoras_toolkit_architecture_banner.png)
+# Chronos Swarm Debugger
 
 [![MIT License](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Dual Commercial License](https://img.shields.io/badge/Dual_License-Commercial-emerald.svg)](LICENSE_COMMERCIAL.md)
-[![CI Security Gauntlet](https://img.shields.io/badge/CI-GAUNTLET_PASSING-brightgreen.svg)](.github/workflows/chronos_ci.yml)
-[![Air-Gap Audit](https://img.shields.io/badge/Air--Gap-100%25_VERIFIED-purple.svg)](tests/test_chronos_gauntlet.py)
+[![CI](https://github.com/aoxendine3/chronos-debugger/actions/workflows/chronos_ci.yml/badge.svg)](https://github.com/aoxendine3/chronos-debugger/actions/workflows/chronos_ci.yml)
 
----
+A local, single-file HTML5 trajectory visualizer (`index.html`) and Python JSONL exporter toolkit for inspecting multi-agent execution logs step by step.
 
-## 🎯 Strategic Value Proposition
+## What It Does
 
-As autonomous agent swarms scale in enterprise environments, developers face non-deterministic state mutations, opaque internal reasoning monologues, and context degradation over 40+ tool calls.
+- Parses `.jsonl` agent step transcripts locally in the browser using `FileReader` and `JSON.parse`.
+- Provides a step scrubber, play/pause playback, role/keyword filtering, and error step highlighting.
+- Displays agent reasoning (`thinking`) and state payloads (`content`) using HTML escaping (`escapeHtml`) checked by [`tests/test_chronos_gauntlet.py`](tests/test_chronos_gauntlet.py).
+- Contains zero external `<script src="http...">` or `<link href="http...">` tags in `index.html`, checked by [`test_airgap_isolation`](tests/test_chronos_gauntlet.py#L17).
+- Includes a clipboard helper (`generateShareLink` + `loadTraceFromHash`) that encodes and restores unencrypted traces via `#trace=<base64>` URL fragments (up to 64 KB).
 
-**Chronos Swarm Debugger** provides frame-by-frame time-travel debugging for multi-agent systems:
-- **Zero Cloud Dependence**: 100% air-gapped local browser execution (`index.html`).
-- **Instant Shareable Traces**: Share encrypted, self-contained trace links (`🔗 Share Trace`).
-- **Plug-and-Play Framework Exporters**: 1-line integrations for **LangGraph**, **CrewAI**, and **Claude Extended Thinking**.
-- **Hardened Automated Gauntlet**: Native PyTest suite (`tests/test_chronos_gauntlet.py`) enforcing zero XSS script leakage, prototype pollution defense, and zero external network calls.
-
----
-
-## 👥 Built for 3 Target Buyer Personas
-
-<div align="center">
-
-| 🔬 **AI Research Teams** | 🛠️ **Framework Developers** | 🏢 **Enterprise AI Product Teams** |
-| :--- | :--- | :--- |
-| Inspect attention sink decay & Claude 3.5 Sonnet extended reasoning blocks. | 1-line SDK exporters for LangGraph, CrewAI, AutoGen, and custom Python swarms. | Complete air-gapped privacy, Ed25519 trace receipts, and SIEM integration. |
-
-</div>
-
----
-
-## 📊 Trajectory & Workflow Architecture
-
-![Chronos Workflow Chart](https://raw.githubusercontent.com/aoxendine3/kaggle-benchmark-assets/main/xoras_sentinel_workflow_chart.png)
-
----
-
-## ⚡ Quickstart
-
-### 1. Standalone Browser UI (Instant Setup)
+## Open the Debugger
 
 ```bash
 git clone https://github.com/aoxendine3/chronos-debugger.git
@@ -52,104 +21,76 @@ cd chronos-debugger
 open index.html
 ```
 
-Drag and drop any `.jsonl` transcript file into the browser window or select built-in sample trajectories to start scrubbing immediately.
+Drag and drop any `.jsonl` file into the browser window, or click **LangGraph Sample**, **CrewAI Sample**, or **Claude Thinking** in the header to view built-in sample trajectories.
 
----
-
-### 2. Run Automated Security Gauntlet
+## Run Tests
 
 ```bash
 pytest tests/test_chronos_gauntlet.py -v
 ```
 
----
+What the current tests verify:
+- `test_airgap_isolation`: no `http://` or `https://` `<script src>` or `<link href>` attributes in `index.html`.
+- `test_xss_sanitization_in_html`: `escapeHtml()` is defined and applied to rendered inspector and timeline fields in `index.html`.
+- `test_python_exporters_integrity`: all Python exporters in `integrations/` run with exit code `0`.
+- `test_sample_swarm_log_validity`: `sample_swarm_log.jsonl` parses as valid JSONL with expected fields.
 
-### 3. Framework Exporter Integrations
+## Framework Exporters
 
-#### **LangGraph Node Integration**
+### LangGraph (`integrations/langgraph_exporter.py`)
+
 ```python
 from integrations.langgraph_exporter import ChronosLangGraphExporter
 
-exporter = ChronosLangGraphExporter("chronos_run.jsonl")
-
-# Record node state execution
+exporter = ChronosLangGraphExporter("chronos_langgraph_run.jsonl")
 exporter.record_node_execution(
     node_name="PlannerAgent",
     input_state={"query": "Synthesize Q3 market trend"},
     output_state={"plan": ["fetch_news", "summarize_sentiment"]},
-    reasoning="Query requires multi-source web retrieval and sentiment extraction."
+    reasoning="Query requires multi-source web retrieval and sentiment extraction.",
 )
 ```
 
-#### **CrewAI Task Integration**
+### CrewAI (`integrations/crewai_exporter.py`)
+
 ```python
 from integrations.crewai_exporter import ChronosCrewAIExporter
 
-exporter = ChronosCrewAIExporter("chronos_run.jsonl")
-
-# Record task execution step
+exporter = ChronosCrewAIExporter("chronos_crewai_run.jsonl")
 exporter.record_task_step(
     agent_role="Senior Research Analyst",
     task_description="Analyze competitive landscape",
-    task_output="Identified key market trends.",
-    internal_thoughts="Scraped 15 market reports."
+    task_output="Identified primary market trends.",
+    internal_thoughts="Reviewed 15 public reports.",
 )
 ```
 
-#### **Anthropic Claude Thinking Exporter**
+### Anthropic Extended Thinking (`integrations/anthropic_thinking_exporter.py`)
+
 ```python
 from integrations.anthropic_thinking_exporter import ChronosClaudeThinkingExporter
 
-exporter = ChronosClaudeThinkingExporter("chronos_run.jsonl")
-
+exporter = ChronosClaudeThinkingExporter("chronos_claude_thinking.jsonl")
 exporter.record_thinking_step(
     role="CodeArchitect",
-    prompt="Design zero-copy SHM buffer",
-    thinking_content="Using POSIX shm_open and mmap with std::atomic flags for 128-byte alignment.",
-    response_text="Here is the zero-copy C implementation..."
+    prompt="Design a ring buffer",
+    thinking_content="Compare lock-free single-producer/single-consumer indexing.",
+    response_text="Implementation notes...",
 )
 ```
 
----
+## Roadmap
 
-## 💳 Commercial & Pricing Tiers
+Features not yet implemented in this repository:
+- Full-trace encrypted share links (current `generateShareLink` / `loadTraceFromHash` uses unencrypted Base64 `#trace=` fragments up to 64 KB).
+- Runtime network-blocking CSP headers and automated prototype-pollution regression tests.
+- Ed25519 trace signing and verification (per-deployment keys stored outside the repo).
+- Hosted trace storage and webhook/SIEM alerting.
 
-| Feature | **Community (Open Source)** | **Pro Tier** | **Enterprise Tier** |
-| :--- | :---: | :---: | :---: |
-| **Price** | **$0 / free** | **$29 / month** | **$199 / month** |
-| **Local Browser Scrubber (`index.html`)** | ✅ Unlimited | ✅ Unlimited | ✅ Unlimited |
-| **Framework Exporters** | ✅ Included | ✅ Included | ✅ Included |
-| **Cloud Log Storage & Hosted Share Links** | ❌ Local Only | ✅ Hosted Cloud | ✅ Dedicated VPC |
-| **Real-time Failure Alerts & SIEM** | ❌ | ✅ Email / Slack | ✅ Webhook + SIEM |
-| **Ed25519 Cryptographic Verification** | ❌ | ❌ | ✅ Full Evidence Audit |
-| **Support & SLA** | Community | Priority Email | 24/7 Dedicated SLA |
-| **Subscription Link** | *Included Free* | [**Subscribe Pro ($29/mo)**](https://buy.stripe.com/eVq00jcRof7W3jp158dIA00) | [**Subscribe Enterprise ($199/mo)**](https://buy.stripe.com/eVq00jcRof7W3jp158dIA00) |
+## License
 
----
+Licensed under the [MIT License](LICENSE).
 
-## 📁 Executive & Founder Documentation
+## Contributing
 
-Explore the strategic M&A and GTM documentation in the [`docs/`](docs/) directory:
-- 🎯 [**Ruthless Founder Strategy Memo**](docs/RUTHLESS_FOUNDER_STRATEGY_MEMO.md): 30-day GTM master strategy memo & category positioning.
-- 📊 [**Acquisition Pitch Deck Outline**](docs/ACQUISITION_PITCH_DECK_OUTLINE.md): 10-slide enterprise M&A pitch deck ($8M – $25M target valuation).
-- 🚀 [**30-Day Launch Execution Plan**](docs/LAUNCH_PLAN_30_DAYS.md): Day-by-day HackerNews, Reddit, and commercial conversion roadmap.
-
----
-
-## 📜 Licensing & Defensibility
-
-Chronos Swarm Debugger is dual-licensed under:
-1. **MIT License**: Free for open-source, personal, and internal enterprise usage. See [LICENSE](LICENSE).
-2. **Commercial License**: Required for commercial embedding into third-party SaaS products or re-selling as a managed hosted platform. See [LICENSE_COMMERCIAL.md](LICENSE_COMMERCIAL.md).
-
----
-
-## 🛡️ Governance & Security Assurance
-
-Developed under the **XORAS Systems Lead 9 Council Governance Protocol**:
-- **Verification Lead**: William Vance (Falsification Auditor)
-- **Clinical Lead**: Dr. Clara (Human Safety Shield)
-- **Architect Lead**: Maxx (Bare-Metal Systems Engineering)
-- **Project Lead**: Jarvis (Swarm Orchestrator)
-
-*© 2026 XORAS Systems. All Rights Reserved.*
+See [CONTRIBUTING.md](CONTRIBUTING.md), [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and [SECURITY.md](SECURITY.md).
