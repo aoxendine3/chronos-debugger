@@ -48,8 +48,19 @@ def test_prototype_pollution_guard_and_escape_html():
     content = (CHRONOS_ROOT / "index.html").read_text(encoding="utf-8")
     assert "Object.assign(" not in content
     assert "__proto__" not in content
+    assert "substring(0, 100)" not in content
+    assert "function loadTraceFromHash" in content
     for ch in ("&amp;", "&lt;", "&gt;", "&quot;", "&#39;"):
         assert ch in content, f"Missing HTML escape target {ch} in escapeHtml"
+
+
+def test_readme_relative_links_exist():
+    """Verify every relative markdown link in README.md resolves to an existing file"""
+    readme = (CHRONOS_ROOT / "README.md").read_text(encoding="utf-8")
+    rel_links = re.findall(r"\]\(([^)#http][^)]*)\)", readme)
+    assert len(rel_links) > 0
+    for target in rel_links:
+        assert (CHRONOS_ROOT / target.split("#")[0]).exists(), f"Broken README link: {target}"
 
 
 def test_secrets_ignore_rules_present():

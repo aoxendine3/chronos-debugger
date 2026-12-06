@@ -11,7 +11,7 @@ A local, single-file HTML5 trajectory visualizer (`index.html`) and Python JSONL
 - Provides a step scrubber, play/pause playback, role/keyword filtering, and error step highlighting.
 - Displays agent reasoning (`thinking`) and state payloads (`content`) using HTML escaping (`escapeHtml`) checked by [`tests/test_chronos_gauntlet.py`](tests/test_chronos_gauntlet.py).
 - Contains zero external `<script src="http...">` or `<link href="http...">` tags in `index.html`, checked by [`test_airgap_isolation`](tests/test_chronos_gauntlet.py#L17).
-- Includes a clipboard helper (`generateShareLink`) that encodes the current steps as an unencrypted Base64 URL-fragment preview (`#trace=...` truncated to 100 characters).
+- Includes a clipboard helper (`generateShareLink` + `loadTraceFromHash`) that encodes and restores unencrypted traces via `#trace=<base64>` URL fragments (up to 64 KB).
 
 ## Open the Debugger
 
@@ -82,7 +82,7 @@ exporter.record_thinking_step(
 ## Roadmap
 
 Features not yet implemented in this repository:
-- Full-trace encrypted share links (current `generateShareLink` produces an unencrypted, truncated Base64 fragment preview).
+- Full-trace encrypted share links (current `generateShareLink` / `loadTraceFromHash` uses unencrypted Base64 `#trace=` fragments up to 64 KB).
 - Runtime network-blocking CSP headers and automated prototype-pollution regression tests.
 - Ed25519 trace signing and verification (per-deployment keys stored outside the repo).
 - Hosted trace storage and webhook/SIEM alerting.

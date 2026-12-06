@@ -536,15 +536,46 @@
     function generateShareLink() {
       if (!steps || steps.length === 0) return;
       const jsonStr = JSON.stringify(steps);
-      const encoded = btoa(encodeURIComponent(jsonStr));
-      const shareUrl = `${window.location.origin}${window.location.pathname}#trace=${encoded.substring(0, 100)}...`;
-      
-      navigator.clipboard.writeText(shareUrl).then(() => {
-        alert(`Trace Link Copied to Clipboard!\n\n${shareUrl}`);
-      }).catch(() => {
-        alert(`Chronos Shareable Trace Hash:\n${shareUrl}`);
-      });
+      const bytes = new TextEncoder().encode(jsonStr);
+      let bin = "";
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      const encoded = btoa(bin);
+      if (encoded.length > 65536) {
+        alert("Trace exceeds 64 KB URL fragment limit. Share the .jsonl file directly.");
+        return;
+      }
+      const shareUrl = `${window.location.origin}${window.location.pathname}#trace=${encoded}`;
+      window.location.hash = `trace=${encoded}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(shareUrl).then(() => {
+          alert(`Trace link copied to clipboard (${encoded.length} chars).`);
+        }).catch(() => {
+          alert(`Trace URL updated in address bar (${encoded.length} chars).`);
+        });
+      } else {
+        alert(`Trace URL updated in address bar (${encoded.length} chars).`);
+      }
     }
+
+    function loadTraceFromHash() {
+      const hash = window.location.hash || "";
+      if (!hash.startsWith("#trace=")) return;
+      try {
+        const b64 = hash.slice(7);
+        const bin = atob(b64);
+        const bytes = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+        const parsed = JSON.parse(new TextDecoder().decode(bytes));
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          loadTrajectory(parsed);
+        }
+      } catch (err) {
+        console.warn("Invalid #trace hash payload:", err);
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", loadTraceFromHash);
 
     function stepNext() {
       if (currentIndex < steps.length - 1) {
