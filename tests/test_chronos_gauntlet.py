@@ -27,12 +27,23 @@ def test_airgap_isolation():
     assert len(external_styles) == 0, f"External style links found: {external_styles}"
 
 def test_xss_sanitization_in_html():
-    """Verify escapeHtml sanitizer is applied to dynamic inspector output"""
+    """Verify escapeHtml sanitizer is applied to dynamic timeline and inspector output"""
     index_path = CHRONOS_ROOT / "index.html"
     content = index_path.read_text(encoding="utf-8")
     
     assert "function escapeHtml" in content
     assert "escapeHtml(step.thinking)" in content or "escapeHtml(JSON.stringify" in content
+    assert "escapeHtml(role)" in content
+    assert "escapeHtml(type)" in content
+
+
+def test_secrets_ignore_rules_present():
+    """Verify .gitignore blocks secret files and .env patterns"""
+    gi = CHRONOS_ROOT / ".gitignore"
+    assert gi.exists(), ".gitignore must exist"
+    text = gi.read_text(encoding="utf-8")
+    for pattern in (".env", "client_secret*.json", "*.pem", "*.key"):
+        assert pattern in text, f"Missing ignore rule: {pattern}"
 
 def test_python_exporters_integrity():
     """Test all python exporters run without error and generate valid JSONL"""
