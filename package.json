@@ -1,0 +1,28 @@
+{
+  "name": "chronos-debugger",
+  "version": "2.0.0",
+  "description": "Offline single-file HTML5 time-travel trajectory, DAG, and state-diff debugger for multi-agent swarms.",
+  "license": "MIT",
+  "author": "Anthony Oxendine / XORAS Systems",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/aoxendine3/chronos-debugger.git"
+  },
+  "files": [
+    "index.html",
+    "integrations/",
+    "scripts/",
+    "sample_langgraph_chronos.jsonl",
+    "sample_crewai_chronos.jsonl",
+    "sample_claude_thinking.jsonl",
+    "sample_swarm_log.jsonl",
+    "README.md",
+    "SECURITY.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "sync:samples": "python3 scripts/sync_samples.py",
+    "test": "pytest tests/ -v",
+    "verify": "python3 scripts/sync_samples.py --check && pytest tests/ -v"
+  }
+}

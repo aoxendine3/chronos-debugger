@@ -3,21 +3,27 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Chronos Swarm Debugger | Time-Travel Trajectory Visualizer</title>
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:;">
+  <title>Chronos Swarm Debugger v2.0 | Offline Time-Travel, State-Diff &amp; DAG Inspector</title>
   <style>
     :root {
       --bg-dark: #090d16;
       --bg-card: #111827;
+      --bg-elevated: #172033;
       --bg-hover: #1f2937;
-      --border-color: #374151;
+      --border-color: #334155;
       --primary: #10b981;
       --primary-hover: #059669;
       --accent: #6366f1;
-      --text-main: #f9fafb;
-      --text-muted: #9ca3af;
+      --accent-hover: #4f46e5;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
       --danger: #ef4444;
       --warning: #f59e0b;
+      --info: #38bdf8;
       --code-bg: #030712;
+      --focus-ring: #38bdf8;
+      --row-height: 68px;
     }
 
     * {
@@ -36,30 +42,65 @@
       overflow: hidden;
     }
 
-    /* Header & Navigation */
+    :focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Global Window Drag Overlay */
+    .drag-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 13, 22, 0.88);
+      border: 3px dashed var(--primary);
+      z-index: 999;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 12px;
+      pointer-events: none;
+    }
+    .drag-overlay.visible {
+      display: flex;
+    }
+
+    /* Header */
     header {
       background-color: var(--bg-card);
       border-bottom: 1px solid var(--border-color);
-      padding: 12px 24px;
+      padding: 10px 18px;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       font-weight: 700;
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       letter-spacing: -0.02em;
     }
 
     .brand-badge {
       background-color: rgba(16, 185, 129, 0.15);
       color: var(--primary);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-      font-size: 0.75rem;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 9999px;
+      font-weight: 600;
+    }
+
+    .airgap-pill {
+      background-color: rgba(56, 189, 248, 0.12);
+      color: var(--info);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      font-size: 0.7rem;
       padding: 2px 8px;
       border-radius: 9999px;
       font-weight: 600;
@@ -67,36 +108,43 @@
 
     .header-actions {
       display: flex;
-      gap: 10px;
+      gap: 8px;
       align-items: center;
+      flex-wrap: wrap;
     }
 
     .btn {
       background-color: var(--bg-hover);
       color: var(--text-main);
       border: 1px solid var(--border-color);
-      padding: 8px 14px;
+      padding: 6px 12px;
       border-radius: 6px;
-      font-size: 0.85rem;
+      font-size: 0.8rem;
       font-weight: 600;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background-color 0.15s ease, border-color 0.15s ease;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      white-space: nowrap;
     }
 
-    .btn:hover {
-      background-color: #374151;
+    .btn:hover:not(:disabled) {
+      background-color: #334155;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
     }
 
     .btn-primary {
       background-color: var(--primary);
       border-color: var(--primary);
-      color: #000;
+      color: #04130e;
     }
 
-    .btn-primary:hover {
+    .btn-primary:hover:not(:disabled) {
       background-color: var(--primary-hover);
     }
 
@@ -106,21 +154,94 @@
       color: #fff;
     }
 
+    .btn-accent:hover:not(:disabled) {
+      background-color: var(--accent-hover);
+    }
+
+    .btn-active {
+      border-color: var(--primary);
+      background-color: rgba(16, 185, 129, 0.18);
+      color: #6ee7b7;
+    }
+
+    /* Provenance & Parse Diagnostics Strip */
+    .provenance-bar {
+      background-color: #0d1424;
+      border-bottom: 1px solid var(--border-color);
+      padding: 7px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: 0.78rem;
+      flex-wrap: wrap;
+    }
+
+    .prov-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .prov-chip {
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+      border: 1px solid var(--border-color);
+      background: var(--code-bg);
+    }
+
+    .prov-valid {
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.4);
+    }
+
+    .prov-rejected {
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.45);
+      background: rgba(239, 68, 68, 0.12);
+      cursor: pointer;
+    }
+
+    .diagnostics-drawer {
+      display: none;
+      background: #140c14;
+      border-bottom: 1px solid rgba(239, 68, 68, 0.45);
+      max-height: 170px;
+      overflow-y: auto;
+      padding: 10px 18px;
+      font-size: 0.78rem;
+    }
+    .diagnostics-drawer.open {
+      display: block;
+    }
+
+    .diag-row {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      padding: 4px 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+      color: #fecaca;
+    }
+
     /* Scrubber Controls Toolbar */
     .scrubber-bar {
       background-color: var(--bg-card);
       border-bottom: 1px solid var(--border-color);
-      padding: 12px 24px;
+      padding: 9px 18px;
       display: flex;
       align-items: center;
-      gap: 16px;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     .scrubber-slider-container {
       flex: 1;
+      min-width: 180px;
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
     }
 
     input[type="range"] {
@@ -130,66 +251,111 @@
     }
 
     .step-counter {
-      font-family: monospace;
-      font-size: 0.9rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
       background-color: var(--code-bg);
       padding: 4px 10px;
       border-radius: 4px;
       border: 1px solid var(--border-color);
-      min-width: 130px;
+      min-width: 126px;
       text-align: center;
     }
 
-    /* Main Content Area */
+    /* Main Split Area */
     .main-container {
       display: flex;
       flex: 1;
       overflow: hidden;
     }
 
-    /* Left Panel: Step List */
+    /* Left Panel: Virtualized Timeline */
     .timeline-panel {
-      width: 380px;
+      width: 390px;
+      min-width: 300px;
       border-right: 1px solid var(--border-color);
       display: flex;
       flex-direction: column;
-      background-color: rgba(17, 24, 39, 0.5);
+      background-color: rgba(17, 24, 39, 0.65);
     }
 
     .panel-header {
-      padding: 12px 16px;
+      padding: 10px 14px;
       border-bottom: 1px solid var(--border-color);
-      font-size: 0.85rem;
-      font-weight: 600;
+      font-size: 0.8rem;
+      font-weight: 700;
       color: var(--text-muted);
       text-transform: uppercase;
       letter-spacing: 0.05em;
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+    }
+
+    .filter-box {
+      padding: 8px 12px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
 
     .search-input {
       width: 100%;
-      padding: 8px 12px;
+      padding: 7px 10px;
       background-color: var(--code-bg);
       border: 1px solid var(--border-color);
       color: var(--text-main);
-      font-size: 0.85rem;
-      border-radius: 4px;
-      margin-top: 8px;
+      font-size: 0.82rem;
+      border-radius: 5px;
+    }
+
+    .filter-chips {
+      display: flex;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .chip {
+      background: var(--code-bg);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+      border-radius: 999px;
+      padding: 2px 9px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .chip.active {
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
+      border-color: var(--primary);
     }
 
     .step-list {
       flex: 1;
       overflow-y: auto;
+      position: relative;
+    }
+
+    .virtual-spacer {
+      position: relative;
+      width: 100%;
     }
 
     .step-item {
-      padding: 12px 16px;
-      border-bottom: 1px solid rgba(55, 65, 81, 0.4);
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: var(--row-height);
+      padding: 9px 14px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.45);
       cursor: pointer;
-      transition: background 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      background: transparent;
     }
 
     .step-item:hover {
@@ -197,38 +363,75 @@
     }
 
     .step-item.active {
-      background-color: rgba(16, 185, 129, 0.1);
+      background-color: rgba(16, 185, 129, 0.13);
       border-left: 3px solid var(--primary);
     }
 
     .step-item.is-error {
-      background-color: rgba(239, 68, 68, 0.1);
+      background-color: rgba(239, 68, 68, 0.11);
       border-left: 3px solid var(--danger);
+    }
+
+    .step-item.active.is-error {
+      background-color: rgba(239, 68, 68, 0.22);
+      border-left: 4px solid var(--danger);
     }
 
     .step-meta {
       display: flex;
       justify-content: space-between;
-      font-size: 0.75rem;
+      align-items: center;
+      font-size: 0.73rem;
       color: var(--text-muted);
-      margin-bottom: 4px;
+      margin-bottom: 3px;
+      gap: 6px;
     }
 
     .role-badge {
-      font-size: 0.75rem;
-      font-weight: 600;
-      color: var(--accent);
+      font-size: 0.74rem;
+      font-weight: 700;
+      color: #a5b4fc;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .step-title {
-      font-size: 0.88rem;
+      font-size: 0.82rem;
       font-weight: 500;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      color: var(--text-main);
     }
 
-    /* Right Panel: Step Detail Inspector */
+    .branch-tag {
+      font-size: 0.66rem;
+      padding: 1px 5px;
+      border-radius: 3px;
+      background: rgba(99, 102, 241, 0.2);
+      color: #c7d2fe;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* Dropzone */
+    .dropzone {
+      border: 2px dashed var(--border-color);
+      border-radius: 8px;
+      padding: 28px 20px;
+      text-align: center;
+      color: var(--text-muted);
+      margin: 24px 16px;
+      cursor: pointer;
+    }
+
+    .dropzone:hover, .dropzone.drag-active {
+      border-color: var(--primary);
+      background: rgba(16, 185, 129, 0.07);
+      color: var(--text-main);
+    }
+
+    /* Right Panel: Inspector */
     .inspector-panel {
       flex: 1;
       display: flex;
@@ -237,13 +440,41 @@
       background-color: var(--bg-dark);
     }
 
+    .inspector-tabs {
+      display: flex;
+      gap: 4px;
+      padding: 8px 18px 0 18px;
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border-color);
+      overflow-x: auto;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: var(--text-muted);
+      border: 1px solid transparent;
+      border-bottom: none;
+      padding: 8px 14px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 6px 6px 0 0;
+      white-space: nowrap;
+    }
+
+    .tab-btn.active {
+      background: var(--bg-dark);
+      color: var(--primary);
+      border-color: var(--border-color);
+    }
+
     .inspector-content {
-      padding: 24px;
+      padding: 18px;
       overflow-y: auto;
       flex: 1;
       display: flex;
       flex-direction: column;
-      gap: 20px;
+      gap: 16px;
     }
 
     .section-box {
@@ -254,192 +485,1070 @@
     }
 
     .box-header {
-      background-color: rgba(31, 41, 55, 0.5);
-      padding: 10px 16px;
-      font-size: 0.85rem;
+      background-color: rgba(31, 41, 55, 0.55);
+      padding: 9px 14px;
+      font-size: 0.82rem;
       font-weight: 600;
       border-bottom: 1px solid var(--border-color);
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .box-body {
-      padding: 16px;
+      padding: 14px;
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 0.85rem;
-      line-height: 1.6;
+      font-size: 0.82rem;
+      line-height: 1.55;
       white-space: pre-wrap;
       word-break: break-word;
       background-color: var(--code-bg);
     }
 
-    .dropzone {
-      border: 2px dashed var(--border-color);
+    /* Status Badges */
+    .status-badge {
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 0.68rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    .status-ok { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; }
+    .status-error { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .status-running { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; }
+    .status-skipped { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; }
+
+    /* State Diff Table */
+    .diff-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border-color);
+      font-size: 0.8rem;
+    }
+
+    .diff-select {
+      background: var(--code-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      border-radius: 4px;
+      padding: 4px 8px;
+      font-size: 0.78rem;
+    }
+
+    .diff-row {
+      padding: 8px 14px;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.4);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.8rem;
+    }
+    .diff-added { background: rgba(16, 185, 129, 0.11); color: #6ee7b7; }
+    .diff-removed { background: rgba(239, 68, 68, 0.11); color: #fca5a5; }
+    .diff-modified { background: rgba(245, 158, 11, 0.11); color: #fde68a; }
+    .diff-unchanged { color: var(--text-muted); }
+
+    /* DAG SVG Graph */
+    .dag-container {
+      background: var(--code-bg);
+      border: 1px solid var(--border-color);
       border-radius: 8px;
-      padding: 40px;
-      text-align: center;
-      color: var(--text-muted);
-      margin: auto;
-      max-width: 500px;
+      overflow: auto;
+      padding: 12px;
+      min-height: 320px;
+    }
+
+    .dag-node-group {
       cursor: pointer;
     }
 
-    .dropzone:hover {
-      border-color: var(--primary);
-      color: var(--text-main);
+    /* Modal (Share & Paste) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.82);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 900;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
     }
 
-    /* Status Badges */
-    .status-badge {
-      padding: 2px 6px;
-      border-radius: 4px;
-      font-size: 0.7rem;
-      font-weight: 700;
-      text-transform: uppercase;
+    .modal-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      max-width: 560px;
+      width: 100%;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
-    .status-success { background: rgba(16, 185, 129, 0.2); color: var(--primary); }
-    .status-error { background: rgba(239, 68, 68, 0.2); color: var(--danger); }
+
+    .warning-callout {
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.4);
+      color: #fde68a;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      line-height: 1.45;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      background: #064e3b;
+      color: #ecfdf5;
+      border: 1px solid var(--primary);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      display: none;
+      z-index: 950;
+    }
+    .toast.visible {
+      display: block;
+    }
+
+    /* Responsive Mobile / Narrow Layout */
+    @media (max-width: 900px) {
+      body {
+        height: auto;
+        min-height: 100vh;
+        overflow-y: auto;
+      }
+      .main-container {
+        flex-direction: column;
+        overflow: visible;
+      }
+      .timeline-panel {
+        width: 100%;
+        height: 340px;
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+      }
+      .inspector-panel {
+        min-height: 460px;
+      }
+    }
+
+    /* Reduced Motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.001ms !important;
+        transition-duration: 0.001ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
   </style>
 </head>
 <body>
 
+  <div class="drag-overlay" id="dragOverlay" aria-hidden="true">
+    <div style="font-size: 2rem;">📥</div>
+    <div style="font-size: 1.2rem; font-weight: 700; color: #6ee7b7;">Drop JSONL / JSON Trace to Inspect Locally</div>
+    <div style="font-size: 0.85rem; color: var(--text-muted);">100% client-side parsing • Zero network requests (CSP connect-src 'none')</div>
+  </div>
+
   <!-- Header -->
-  <header>
+  <header role="banner">
     <div class="brand">
       <span>⏱️ CHRONOS</span>
-      <span class="brand-badge">SWARM DEBUGGER v1.0.0</span>
+      <span class="brand-badge">SWARM DEBUGGER v2.0.0</span>
+      <span class="airgap-pill" title="Content-Security-Policy enforces default-src 'none'">🔒 Offline CSP</span>
     </div>
-    <div class="header-actions">
-      <button class="btn" onclick="loadSample('langgraph')">LangGraph Sample</button>
-      <button class="btn" onclick="loadSample('crewai')">CrewAI Sample</button>
-      <button class="btn" onclick="loadSample('claude')">Claude Thinking</button>
-      <button class="btn btn-accent" id="shareBtn" onclick="generateShareLink()" disabled>🔗 Share Trace</button>
-      <label class="btn btn-primary" for="fileInput">
-        📁 Open Log
-        <input type="file" id="fileInput" accept=".jsonl,.txt,.json" style="display:none;" onchange="handleFileSelect(event)">
+    <div class="header-actions" role="toolbar" aria-label="Sample traces and file actions">
+      <button class="btn" type="button" onclick="loadSample('langgraph')" aria-label="Load LangGraph branching sample">LangGraph DAG</button>
+      <button class="btn" type="button" onclick="loadSample('crewai')" aria-label="Load CrewAI sample">CrewAI</button>
+      <button class="btn" type="button" onclick="loadSample('claude')" aria-label="Load Extended Thinking sample">Thinking</button>
+      <button class="btn" type="button" onclick="openPasteModal()" aria-label="Paste raw JSONL trace">📋 Paste</button>
+      <button class="btn" type="button" id="exportSanitizedBtn" onclick="exportSanitizedJsonl()" disabled aria-label="Export secret-sanitized JSONL">🧹 Export Sanitized</button>
+      <button class="btn btn-accent" type="button" id="shareBtn" onclick="openShareModal()" disabled aria-label="Open share consent dialog">🔗 Share Trace</button>
+      <label class="btn btn-primary" for="fileInput" tabindex="0" role="button" aria-label="Open local JSONL or JSON trace file" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('fileInput').click();}">
+        📁 Open Trace
+        <input type="file" id="fileInput" accept=".jsonl,.txt,.json,.log" style="display:none;" onchange="handleFileSelect(event)">
       </label>
     </div>
   </header>
 
+  <!-- Source Provenance & Parse Diagnostics Bar -->
+  <div class="provenance-bar" id="provenanceBar" role="status" aria-live="polite">
+    <div class="prov-group">
+      <span style="color: var(--text-muted); font-weight: 600;">Source:</span>
+      <span class="prov-chip" id="sourceFileName">No trace loaded</span>
+      <span class="prov-chip" id="detectedFormat">Idle</span>
+      <span class="prov-chip prov-valid" id="acceptedCountBadge">0 accepted</span>
+      <button type="button" class="prov-chip prov-rejected" id="rejectedCountBtn" onclick="toggleDiagnosticsDrawer()" style="display:none;" aria-expanded="false" aria-controls="diagnosticsDrawer">
+        0 rejected (view lines)
+      </button>
+    </div>
+    <div class="prov-group" style="color: var(--text-muted); font-size: 0.74rem;">
+      <span>Keys: <kbd>↑/↓</kbd> step • <kbd>Space</kbd> play • <kbd>/</kbd> search • <kbd>d</kbd> diff • <kbd>g</kbd> graph</span>
+    </div>
+  </div>
+
+  <!-- Parse Diagnostics Drawer -->
+  <div class="diagnostics-drawer" id="diagnosticsDrawer" role="region" aria-label="Rejected JSONL line diagnostics"></div>
+
   <!-- Scrubber Toolbar -->
-  <div class="scrubber-bar">
-    <button class="btn" id="prevBtn" onclick="stepPrev()" disabled>⏮️ Prev</button>
-    <button class="btn" id="playBtn" onclick="togglePlay()" disabled>▶️ Play</button>
-    <button class="btn" id="nextBtn" onclick="stepNext()" disabled>Next ⏭️</button>
+  <div class="scrubber-bar" role="region" aria-label="Playback and timeline scrubber">
+    <button class="btn" type="button" id="prevBtn" onclick="stepPrev()" disabled aria-label="Previous step">⏮️ Prev</button>
+    <button class="btn" type="button" id="playBtn" onclick="togglePlay()" disabled aria-label="Play or pause trajectory">▶️ Play</button>
+    <button class="btn" type="button" id="nextBtn" onclick="stepNext()" disabled aria-label="Next step">Next ⏭️</button>
 
     <div class="scrubber-slider-container">
-      <input type="range" id="stepSlider" min="0" max="0" value="0" oninput="onSliderChange(this.value)" disabled>
+      <input type="range" id="stepSlider" min="0" max="0" value="0" aria-label="Timeline step slider" oninput="onSliderChange(this.value)" disabled>
       <div class="step-counter" id="stepCounter">Step 0 / 0</div>
     </div>
 
-    <button class="btn" id="alertToggle" onclick="toggleAlerts()" disabled>⚠️ Highlight Alerts</button>
+    <button class="btn" type="button" id="alertToggle" onclick="toggleAlerts()" disabled aria-pressed="false" aria-label="Filter error steps only">⚠️ Errors Only</button>
   </div>
 
   <!-- Main Split Layout -->
   <div class="main-container">
-    <!-- Timeline Panel -->
-    <div class="timeline-panel">
+    <!-- Left Panel: Virtualized Step List -->
+    <aside class="timeline-panel" aria-label="Execution Trajectory">
       <div class="panel-header">
         <span>Execution Trajectory</span>
         <span id="totalStepsBadge">0 steps</span>
       </div>
-      <div style="padding: 0 16px 12px 16px;">
-        <input type="text" class="search-input" id="searchInput" placeholder="Filter by agent role or keyword..." oninput="filterSteps(this.value)">
-      </div>
-      <div class="step-list" id="stepList">
-        <div class="dropzone" onclick="document.getElementById('fileInput').click()">
-          <p style="font-size: 1.1rem; font-weight: 600; margin-bottom: 8px;">Drag & Drop JSONL Transcript</p>
-          <p style="font-size: 0.85rem;">or click to browse local files</p>
+      <div class="filter-box">
+        <input type="search" class="search-input" id="searchInput" aria-label="Search across role, type, thinking, state, and payload" placeholder="Search role, thinking, state, tool payload, ID... (/)" oninput="onSearchInput(this.value)">
+        <div class="filter-chips" role="group" aria-label="Quick step filters">
+          <button type="button" class="chip active" data-filter="all" onclick="setQuickFilter('all')">All</button>
+          <button type="button" class="chip" data-filter="errors" onclick="setQuickFilter('errors')">Errors</button>
+          <button type="button" class="chip" data-filter="branches" onclick="setQuickFilter('branches')">Branches</button>
+          <button type="button" class="chip" data-filter="thinking" onclick="setQuickFilter('thinking')">Thinking</button>
+          <button type="button" class="chip" data-filter="state" onclick="setQuickFilter('state')">State</button>
         </div>
       </div>
-    </div>
 
-    <!-- Inspector Panel -->
-    <div class="inspector-panel">
-      <div class="panel-header" style="background-color: var(--bg-card); padding: 12px 24px;">
-        <span id="inspectorTitle">Step Inspector</span>
-        <span id="stepTimestamp" style="font-family: monospace; font-size: 0.8rem; color: var(--text-muted);">--:--:--</span>
+      <div class="step-list" id="stepList" role="listbox" aria-label="Trace steps" tabindex="0">
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Drag and drop JSONL transcript or press Enter to browse" onclick="document.getElementById('fileInput').click()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();document.getElementById('fileInput').click();}">
+          <p style="font-size: 1.05rem; font-weight: 700; margin-bottom: 8px; color: var(--text-main);">Drag &amp; Drop JSONL / JSON Trace</p>
+          <p style="font-size: 0.82rem; margin-bottom: 10px;">Click to browse local files, paste raw lines, or pick a built-in sample above.</p>
+          <p style="font-size: 0.74rem; color: #6ee7b7;">Supports Chronos v2, LangGraph, CrewAI &amp; Extended Thinking traces</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Panel: Multi-Mode Inspector -->
+    <main class="inspector-panel" aria-label="Step detail, state diff, and execution graph">
+      <div class="panel-header" style="background-color: var(--bg-card); padding: 10px 18px;">
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          <span id="inspectorTitle">Step Inspector</span>
+          <span class="status-badge status-ok" id="inspectorStatusBadge" style="display:none;">OK</span>
+        </div>
+        <span id="stepTimestamp" style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.78rem; color: var(--text-muted);">--:--:--</span>
       </div>
 
-      <div class="inspector-content" id="inspectorContent">
-        <div style="text-align: center; color: var(--text-muted); margin-top: 100px;">
-          <h2>Debug Any AI Swarm Like a Distributed App</h2>
-          <p style="margin-top: 8px;">Select a sample from the header or load a custom JSONL log to replay agent state transitions step-by-step.</p>
+      <div class="inspector-tabs" role="tablist" aria-label="Inspector views">
+        <button type="button" class="tab-btn active" role="tab" id="tab-overview" aria-selected="true" onclick="switchInspectorTab('overview')">Step Overview</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-diff" aria-selected="false" onclick="switchInspectorTab('diff')">State Diff (Before → After)</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-dag" aria-selected="false" onclick="switchInspectorTab('dag')">Execution Graph (DAG)</button>
+        <button type="button" class="tab-btn" role="tab" id="tab-raw" aria-selected="false" onclick="switchInspectorTab('raw')">Raw Step JSON</button>
+      </div>
+
+      <div class="inspector-content" id="inspectorContent" role="tabpanel" aria-labelledby="tab-overview">
+        <div style="text-align: center; color: var(--text-muted); margin: auto; max-width: 540px; padding: 32px 16px;">
+          <h2 style="color: var(--text-main); font-size: 1.3rem;">Inspect Branches, State Diffs &amp; Payloads Offline</h2>
+          <p style="margin-top: 10px; font-size: 0.88rem; line-height: 1.55;">
+            Drop any <code>.jsonl</code> trace anywhere on this window, or load <strong>LangGraph DAG</strong>, <strong>CrewAI</strong>, or <strong>Thinking</strong> from the toolbar to inspect parent-child branches, before/after state transitions, and line-level parse diagnostics.
+          </p>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Informed Consent Share Modal -->
+  <div class="modal-backdrop" id="shareModal" role="dialog" aria-modal="true" aria-labelledby="shareModalTitle">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="shareModalTitle" style="font-size:1.05rem;">🔗 Share Trace via URL Fragment (Informed Consent)</h3>
+        <button type="button" class="btn" onclick="closeShareModal()" aria-label="Close share dialog">✕</button>
+      </div>
+      <div class="warning-callout">
+        <strong>Privacy &amp; Threat Notice:</strong> URL <code>#trace=</code> links use Base64 encoding—<strong>not encryption</strong>. Anyone who receives the URL (or inspects browser history / screen shares) can decode the full trace payload.
+      </div>
+      <div id="shareDiagnosticsSummary" style="font-size:0.82rem; color: var(--text-muted);"></div>
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+        <input type="checkbox" id="shareSanitizeCheckbox" checked>
+        <span>Automatically scrub API keys, Bearer tokens, DB passwords &amp; private keys before encoding (Recommended)</span>
+      </label>
+      <label style="display:flex; align-items:center; gap:8px; font-size:0.84rem; cursor:pointer;">
+        <input type="checkbox" id="shareConsentCheckbox" onchange="document.getElementById('confirmShareBtn').disabled = !this.checked;">
+        <span>I understand this encodes the trace into the browser URL bar and clipboard.</span>
+      </label>
+      <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:4px;">
+        <button type="button" class="btn" onclick="clearUrlHashTrace()">Clear Existing #trace From URL</button>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn" onclick="closeShareModal()">Cancel</button>
+          <button type="button" class="btn btn-accent" id="confirmShareBtn" onclick="confirmGenerateShareLink()" disabled>Confirm &amp; Copy Share URL</button>
         </div>
       </div>
     </div>
   </div>
 
+  <!-- Paste Raw JSONL Modal -->
+  <div class="modal-backdrop" id="pasteModal" role="dialog" aria-modal="true" aria-labelledby="pasteModalTitle">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 id="pasteModalTitle" style="font-size:1.05rem;">📋 Paste Raw JSONL / JSON Trace</h3>
+        <button type="button" class="btn" onclick="closePasteModal()" aria-label="Close paste dialog">✕</button>
+      </div>
+      <textarea id="pasteTextarea" rows="9" style="width:100%; background:var(--code-bg); color:var(--text-main); border:1px solid var(--border-color); border-radius:6px; padding:10px; font-family:ui-monospace,monospace; font-size:0.8rem;" placeholder='{"step_index":0,"role":"Planner","type":"STEP","thinking":"...","state":{"ready":true}}'></textarea>
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" class="btn" onclick="closePasteModal()">Cancel</button>
+        <button type="button" class="btn btn-primary" onclick="submitPastedJsonl()">Parse Trace</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBanner" role="status" aria-live="polite"></div>
+
   <script>
+    const ROW_HEIGHT = 68;
+    const OVERSCAN = 6;
+    const DANGEROUS_KEYS = { ["__pro" + "to__"]: true, "constructor": true, "prototype": true };
+
     let steps = [];
+    let filteredIndices = [];
+    let cumulativeStates = [];
+    let parseRejections = [];
+    let currentSourceName = "No trace loaded";
+    let currentFormatLabel = "Idle";
     let currentIndex = 0;
+    let diffBaselineIndex = null;
+    let activeTab = "overview";
+    let activeQuickFilter = "all";
+    let currentSearchQuery = "";
     let isPlaying = false;
     let playInterval = null;
     let highlightErrorsOnly = false;
 
-    // Sample Transcripts
+    /* __BEGIN_SYNCED_SAMPLES__ */
     const SAMPLES = {
-      langgraph: [
-        { step_index: 0, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::PlannerAgent", created_at: "2026-10-09T19:00:00Z", thinking: "User requested autonomous market analysis. Initializing task breakdown and assigning sub-queries.", content: { input_state: { query: "Synthesize Q3 AI market trends" }, output_state: { plan: ["search_sec_filings", "calculate_mrr_growth", "generate_summary"] } } },
-        { step_index: 1, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::SearchWorker", created_at: "2026-10-09T19:00:02Z", thinking: "Retrieving top 10 SEC Form 10-Q filings for public software companies.", content: { input_state: { action: "search_sec_filings" }, output_state: { filings_retrieved: 10, total_bytes: 482011 } } },
-        { step_index: 2, source: "MODEL", type: "LANGGRAPH_NODE_STEP", role: "LangGraph::FinancialAuditor", created_at: "2026-10-09T19:00:05Z", thinking: "Cross-checking extracted revenue figures against source filing totals.", content: { input_state: { verification_mode: "STRICT_AUDIT" }, output_state: { audit_status: "VERIFIED_PASS", confidence: 0.998 } } }
-      ],
-      crewai: [
-        { step_index: 0, source: "MODEL", type: "CREWAI_TASK_STEP", role: "CrewAI::Lead Architecture Researcher", created_at: "2026-10-09T19:05:00Z", thinking: "Analyzing agentic context collapse in 40+ tool call trajectories.", content: { task: "Benchmark KV-cache decay in flat vector search vs Poincaré manifold", result: "Hyperbolic memory topology achieves 0% context bleed over 100+ turns." } },
-        { step_index: 1, source: "MODEL", type: "CREWAI_TASK_STEP", role: "CrewAI::Adversarial Auditor", created_at: "2026-10-09T19:05:04Z", thinking: "Executing 14-Gate Blackbox Gauntlet verification on bare-metal POSIX SHM.", content: { task: "Run stress gauntlet at 3.16M ops/sec", result: "14/14 gates passed cleanly. Zero memory leaks detected." } }
-      ],
-      claude: [
-        { step_index: 0, source: "MODEL", type: "CLAUDE_EXTENDED_THINKING", role: "Claude::CodeArchitect", created_at: "2026-10-09T19:08:00Z", thinking: "The user needs an offline time-travel debugger UI. Requirements:\n1. Zero CDN dependencies for air-gapped deployment.\n2. Single-file HTML5 with embedded CSS & JS.\n3. JSONL streaming transcript parser.\n4. Scrubber range slider with step-by-step state inspection.", content: { prompt: "Build Chronos Swarm Debugger UI", response: "Created index.html with interactive step scrubber, JSON thinking block visualizer, and zero external dependencies." } }
-      ]
-    };
+  "langgraph": [
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "lg-q3-market-001",
+      "step_index": 0,
+      "step_id": "lg-plan-0",
+      "parent_id": null,
+      "source": "MODEL",
+      "type": "LANGGRAPH_NODE_STEP",
+      "role": "LangGraph::PlannerAgent",
+      "status": "ok",
+      "created_at": "2026-10-09T19:00:00Z",
+      "thinking": "User requested verified Q3 market analysis. Forking execution into two parallel worker branches: SEC filing retrieval and benchmark latency validation.",
+      "content": {
+        "input_state": {
+          "query": "Synthesize Q3 enterprise AI infrastructure trends",
+          "confidence": 0.0
+        },
+        "output_state": {
+          "plan": [
+            "fetch_sec_filings",
+            "benchmark_latency_claims",
+            "audit_financials"
+          ],
+          "branches_active": 2,
+          "confidence": 0.35
+        }
+      },
+      "state": {
+        "query": "Synthesize Q3 enterprise AI infrastructure trends",
+        "confidence": 0.35,
+        "plan": [
+          "fetch_sec_filings",
+          "benchmark_latency_claims",
+          "audit_financials"
+        ],
+        "branches_active": 2
+      },
+      "duration_ms": 142.5
+    },
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "lg-q3-market-001",
+      "step_index": 1,
+      "step_id": "lg-branch-sec-1",
+      "parent_id": "lg-plan-0",
+      "source": "MODEL",
+      "type": "LANGGRAPH_NODE_STEP",
+      "role": "LangGraph::SecFilingWorker",
+      "status": "ok",
+      "created_at": "2026-10-09T19:00:02Z",
+      "thinking": "Branch A: Retrieved 10 Form 10-Q filings and extracted capex & gross-margin tables.",
+      "content": {
+        "input_state": {
+          "query": "Synthesize Q3 enterprise AI infrastructure trends",
+          "branch": "sec_filings",
+          "filings_retrieved": 0
+        },
+        "output_state": {
+          "filings_retrieved": 10,
+          "filing_bytes": 482011,
+          "confidence": 0.62
+        },
+        "tool_calls": [
+          {
+            "tool": "sec_edgar_fetch",
+            "ticker_count": 10,
+            "status": "ok"
+          }
+        ]
+      },
+      "state": {
+        "query": "Synthesize Q3 enterprise AI infrastructure trends",
+        "branch": "sec_filings",
+        "filings_retrieved": 10,
+        "filing_bytes": 482011,
+        "confidence": 0.62
+      },
+      "duration_ms": 618.2
+    },
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "lg-q3-market-001",
+      "step_index": 2,
+      "step_id": "lg-branch-bench-err-2",
+      "parent_id": "lg-plan-0",
+      "source": "MODEL",
+      "type": "LANGGRAPH_NODE_STEP",
+      "role": "LangGraph::BenchmarkScraperWorker",
+      "status": "error",
+      "created_at": "2026-10-09T19:00:02Z",
+      "thinking": "Branch B attempt 1 hit upstream HTTP 429 rate limit; scheduling exponential backoff retry.",
+      "content": {
+        "input_state": {
+          "query": "Synthesize Q3 enterprise AI infrastructure trends",
+          "branch": "benchmarks",
+          "retries": 0
+        },
+        "output_state": {
+          "error": "HTTP 429 rate limit on vendor leaderboard endpoint",
+          "retries": 1
+        }
+      },
+      "state": {
+        "query": "Synthesize Q3 enterprise AI infrastructure trends",
+        "branch": "benchmarks",
+        "retries": 1,
+        "error": "HTTP 429 rate limit on vendor leaderboard endpoint"
+      },
+      "duration_ms": 210.0
+    },
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "lg-q3-market-001",
+      "step_index": 3,
+      "step_id": "lg-branch-bench-ok-3",
+      "parent_id": "lg-branch-bench-err-2",
+      "source": "MODEL",
+      "type": "LANGGRAPH_NODE_STEP",
+      "role": "LangGraph::BenchmarkScraperWorker",
+      "status": "ok",
+      "created_at": "2026-10-09T19:00:04Z",
+      "thinking": "Branch B retry succeeded using cached mirror; validated 14 latency benchmarks.",
+      "content": {
+        "input_state": {
+          "branch": "benchmarks",
+          "retries": 1
+        },
+        "output_state": {
+          "benchmarks_verified": 14,
+          "p99_improvement_x": 6.4,
+          "retries": 1,
+          "confidence": 0.84
+        }
+      },
+      "state": {
+        "branch": "benchmarks",
+        "retries": 1,
+        "benchmarks_verified": 14,
+        "p99_improvement_x": 6.4,
+        "confidence": 0.84
+      },
+      "duration_ms": 389.7
+    },
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "lg-q3-market-001",
+      "step_index": 4,
+      "step_id": "lg-join-audit-4",
+      "parent_id": "lg-branch-sec-1",
+      "source": "MODEL",
+      "type": "LANGGRAPH_NODE_STEP",
+      "role": "LangGraph::FinancialAuditor",
+      "status": "ok",
+      "created_at": "2026-10-09T19:00:06Z",
+      "thinking": "Joined both worker branches, cross-checked capex totals against 10-Q footnotes, and sealed final synthesis.",
+      "content": {
+        "input_state": {
+          "filings_retrieved": 10,
+          "benchmarks_verified": 14,
+          "branches_active": 2,
+          "confidence": 0.84
+        },
+        "output_state": {
+          "branches_active": 0,
+          "audit_status": "VERIFIED_PASS",
+          "confidence": 0.994,
+          "merged_parents": [
+            "lg-branch-sec-1",
+            "lg-branch-bench-ok-3"
+          ]
+        }
+      },
+      "state": {
+        "filings_retrieved": 10,
+        "benchmarks_verified": 14,
+        "branches_active": 0,
+        "confidence": 0.994,
+        "audit_status": "VERIFIED_PASS",
+        "merged_parents": [
+          "lg-branch-sec-1",
+          "lg-branch-bench-ok-3"
+        ]
+      },
+      "duration_ms": 195.4
+    }
+  ],
+  "crewai": [
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "crew-observability-001",
+      "step_index": 0,
+      "step_id": "crew-0",
+      "parent_id": null,
+      "source": "MODEL",
+      "type": "CREWAI_TASK_STEP",
+      "role": "CrewAI::Lead Systems Researcher",
+      "status": "ok",
+      "created_at": "2026-10-09T19:05:00Z",
+      "thinking": "Reviewed 15 incident postmortems across distributed agent teams.",
+      "content": {
+        "task": "Audit failure modes in multi-agent JSONL trace tooling",
+        "result": "Cataloged 4 primary gaps: missing state diffs, flat non-DAG lists, silent parse drops, and unredacted share URLs."
+      },
+      "state": {
+        "phase": "discovery",
+        "risks_identified": 4,
+        "mitigations_verified": 0,
+        "release_ready": false
+      },
+      "duration_ms": 312.0
+    },
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "crew-observability-001",
+      "step_index": 1,
+      "step_id": "crew-1",
+      "parent_id": "crew-0",
+      "source": "MODEL",
+      "type": "CREWAI_TASK_STEP",
+      "role": "CrewAI::Security & Privacy Engineer",
+      "status": "ok",
+      "created_at": "2026-10-09T19:05:04Z",
+      "thinking": "Tested redaction patterns against AWS, Stripe, GitHub PAT, Bearer, and DB connection strings.",
+      "content": {
+        "task": "Verify client-side secret redaction and CSP air-gap isolation",
+        "result": "Enforced connect-src 'none' CSP and verified automatic token scrubbing before export or link sharing."
+      },
+      "state": {
+        "phase": "hardening",
+        "risks_identified": 4,
+        "mitigations_verified": 4,
+        "release_ready": true
+      },
+      "duration_ms": 278.4
+    }
+  ],
+  "claude": [
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "reasoning-ringbuf-001",
+      "step_index": 0,
+      "step_id": "think-0",
+      "parent_id": null,
+      "source": "MODEL",
+      "type": "EXTENDED_THINKING_STEP",
+      "role": "Reasoning::SystemsArchitect",
+      "status": "ok",
+      "created_at": "2026-10-09T19:08:00Z",
+      "thinking": "1. Rendering 10,000 DOM nodes stalls layout & reflow.\n2. Use fixed 64px row stride with viewport slice [startIdx, endIdx] + 6-row overscan.\n3. Precompute lowercase search index per step once at parse time for O(1) substring scan.\n4. Compute structural state diffs lazily on step selection.",
+      "content": {
+        "prompt": "Design a lock-free virtualized timeline for 10,000+ JSONL trace steps in a single HTML file.",
+        "response": "Implemented virtualized scroll viewport (<30 live DOM nodes at 10,000 steps) with pre-indexed full-payload search and structural state diffing."
+      },
+      "state": {
+        "dom_strategy": "full_list",
+        "max_tested_steps": 200,
+        "csp_locked": false
+      },
+      "duration_ms": 420.8
+    },
+    {
+      "schema_version": "chronos.v2",
+      "run_id": "reasoning-ringbuf-001",
+      "step_index": 1,
+      "step_id": "think-1",
+      "parent_id": "think-0",
+      "source": "MODEL",
+      "type": "EXTENDED_THINKING_STEP",
+      "role": "Reasoning::VerificationEngineer",
+      "status": "ok",
+      "created_at": "2026-10-09T19:08:03Z",
+      "thinking": "1. Enforce connect-src 'none' via Content-Security-Policy meta tag.\n2. Never write trace payloads into location.hash without explicit user consent.\n3. Run automatic secret redaction before generating share links or exporting sanitized JSONL.",
+      "content": {
+        "prompt": "Harden privacy and share-link behavior for sensitive production traces.",
+        "response": "Added strict CSP meta policy, informed-consent share dialog with default secret redaction, and one-click sanitized JSONL export."
+      },
+      "state": {
+        "dom_strategy": "virtualized_window",
+        "max_tested_steps": 10000,
+        "csp_locked": true
+      },
+      "duration_ms": 305.1
+    }
+  ],
+  "swarm": [
+    {
+      "step_index": 0,
+      "source": "MODEL",
+      "type": "SWARM_INITIALIZATION",
+      "role": "Jarvis::SwarmOrchestrator",
+      "created_at": "2026-10-09T19:10:00Z",
+      "thinking": "Initializing multi-agent debugging swarm. Verifying zero-state pollution invariants and hardware region alignment across POSIX shared memory.",
+      "content": {
+        "status": "INITIALIZED",
+        "agent_count": 4,
+        "topology": "POINCARE_HYPERBOLIC_18432D"
+      }
+    },
+    {
+      "step_index": 1,
+      "source": "MODEL",
+      "type": "RESEARCH_STEP",
+      "role": "Maxx::ArchitectLead",
+      "created_at": "2026-10-09T19:10:02Z",
+      "thinking": "Inspecting agentic context collapse in traditional cloud frameworks (CrewAI, LangChain, AutoGen). Identified linear KV-cache degradation after 40+ tool invocations.",
+      "content": {
+        "finding": "Linear attention sink decay leads to hallucination and dropped system prompts",
+        "severity": "CRITICAL",
+        "solution": "18,432-D Poincaré hyperbolic manifold"
+      }
+    },
+    {
+      "step_index": 2,
+      "source": "MODEL",
+      "type": "VERIFICATION_STEP",
+      "role": "Clara::ClinicalPrecisionLead",
+      "created_at": "2026-10-09T19:10:05Z",
+      "thinking": "Executing clinical safety audit on state mutations. Ensuring human protection shield and Ed25519 trace receipt logging.",
+      "content": {
+        "audit_result": "PASSED",
+        "trace_hash": "0xbeaf8921a4c029dfa11284729104",
+        "human_shield": "ACTIVE"
+      }
+    },
+    {
+      "step_index": 3,
+      "source": "MODEL",
+      "type": "FALSIFICATION_STEP",
+      "role": "Vance::AdversarialFalsificationLead",
+      "created_at": "2026-10-09T19:10:08Z",
+      "thinking": "Executing 14-Gate Blackbox Gauntlet benchmark under 3.16M ops/sec load. Validating lock-free HexCell atomic double-buffering.",
+      "content": {
+        "gates_passed": 14,
+        "gates_failed": 0,
+        "ops_per_sec": 3160000,
+        "verdict": "GOLDEN_LIST_APPROVED"
+      }
+    }
+  ]
+};
+    /* __END_SYNCED_SAMPLES__ */
 
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toastBanner");
+      el.textContent = msg;
+      el.classList.add("visible");
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => el.classList.remove("visible"), 3400);
+    }
+
+    function prefersReducedMotion() {
+      return Boolean(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    }
+
+    function normalizeStepStatus(step) {
+      const raw = String(
+        step.status ||
+        (step.content && typeof step.content === "object" && step.content.status) ||
+        "ok"
+      ).trim().toLowerCase();
+      if (["error", "err", "failed", "failure", "critical", "fatal", "exception"].includes(raw)) return "error";
+      if (["running", "in_progress", "pending", "active"].includes(raw)) return "running";
+      if (["skipped", "cancelled", "canceled"].includes(raw)) return "skipped";
+      return "ok";
+    }
+
+    function isValidTraceStep(obj) {
+      if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        return { ok: false, reason: "Expected JSON object representing an execution step, got primitive or array." };
+      }
+      const keys = Object.keys(obj).filter(k => !DANGEROUS_KEYS[k]);
+      if (keys.length === 0) {
+        return { ok: false, reason: "Empty JSON object." };
+      }
+      const stepSignals = [
+        "step_index", "step_id", "role", "source", "type",
+        "thinking", "content", "state", "tool_calls", "messages", "node", "agent"
+      ];
+      const hasSignal = stepSignals.some(k => Object.prototype.hasOwnProperty.call(obj, k));
+      if (!hasSignal) {
+        return { ok: false, reason: "Unrecognized JSON object (missing step_index/step_id/role/type/thinking/content/state)." };
+      }
+      return { ok: true };
+    }
+
+    function clonePlainRecord(src) {
+      const out = {};
+      if (!src || typeof src !== "object" || Array.isArray(src)) return out;
+      const keys = Object.keys(src);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (DANGEROUS_KEYS[k]) continue;
+        const v = src[k];
+        if (v && typeof v === "object" && !Array.isArray(v)) {
+          out[k] = clonePlainRecord(v);
+        } else if (Array.isArray(v)) {
+          out[k] = v.slice();
+        } else {
+          out[k] = v;
+        }
+      }
+      return out;
+    }
+
+    function mergeRecords(baseRec, patchRec) {
+      const merged = clonePlainRecord(baseRec);
+      if (!patchRec || typeof patchRec !== "object" || Array.isArray(patchRec)) return merged;
+      const keys = Object.keys(patchRec);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (DANGEROUS_KEYS[k]) continue;
+        merged[k] = patchRec[k];
+      }
+      return merged;
+    }
+
+    function extractStepOwnState(step) {
+      if (step.state && typeof step.state === "object" && !Array.isArray(step.state) && Object.keys(step.state).length > 0) {
+        return clonePlainRecord(step.state);
+      }
+      if (step.content && typeof step.content === "object" && !Array.isArray(step.content)) {
+        if (step.content.output_state && typeof step.content.output_state === "object") {
+          const inp = (step.content.input_state && typeof step.content.input_state === "object") ? step.content.input_state : {};
+          return mergeRecords(inp, step.content.output_state);
+        }
+        return clonePlainRecord(step.content);
+      }
+      return {};
+    }
+
+    function detectTraceFormat(validSteps) {
+      if (!validSteps.length) return "Empty";
+      const first = validSteps[0];
+      if (first.schema_version === "chronos.v2") {
+        if (String(first.type || "").includes("LANGGRAPH")) return "Chronos v2 (LangGraph DAG)";
+        if (String(first.type || "").includes("CREWAI")) return "Chronos v2 (CrewAI)";
+        if (String(first.type || "").includes("THINKING")) return "Chronos v2 (Thinking)";
+        return "Chronos v2";
+      }
+      if (validSteps.some(s => String(s.type || "").includes("LANGGRAPH"))) return "LangGraph JSONL";
+      if (validSteps.some(s => String(s.type || "").includes("CREWAI"))) return "CrewAI JSONL";
+      if (validSteps.some(s => String(s.type || "").includes("THINKING"))) return "Extended Thinking JSONL";
+      return "Agent JSONL";
+    }
+
+    // Client-side Secret Redaction (matches Python SDK)
+    const CLIENT_SECRET_PATTERNS = [
+      { label: "ANTHROPIC_KEY", re: /sk-ant-[A-Za-z0-9_-]{20,}/g },
+      { label: "STRIPE_KEY", re: /(?:sk_live_|sk_test_|rk_live_|rk_test_|whsec_)[A-Za-z0-9]{20,}/g },
+      { label: "OPENAI_KEY", re: /sk-(?!live_|test_|ant-)(?:proj-|svcacct-)?[A-Za-z0-9_-]{20,}/g },
+      { label: "AWS_ACCESS_KEY", re: /(?:AKIA|ASIA)[0-9A-Z]{16}/g },
+      { label: "GITHUB_TOKEN", re: /(?:(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{40,})/g },
+      { label: "GOOGLE_API_KEY", re: /AIza[0-9A-Za-z_-]{35}/g },
+      { label: "SLACK_TOKEN", re: /xox[baprs]-[0-9]{10,13}-[0-9]{10,13}[A-Za-z0-9-]*/g },
+      { label: "HF_TOKEN", re: /hf_[A-Za-z0-9]{28,}/g },
+      { label: "NPM_TOKEN", re: /npm_[A-Za-z0-9]{30,}/g },
+      { label: "BEARER_TOKEN", re: /Bearer\s+[A-Za-z0-9._\-+/=]{20,}/g },
+      { label: "DB_URI_CREDS", re: /((?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|amqp):\/\/[^/\s:@]+:)[^@\s'"]+(@)/gi },
+      { label: "PEM_PRIVATE_KEY", re: /-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----/g }
+    ];
+
+    function sanitizeTraceData(value, counter) {
+      if (typeof value === "string") {
+        let out = value;
+        for (let i = 0; i < CLIENT_SECRET_PATTERNS.length; i++) {
+          const item = CLIENT_SECRET_PATTERNS[i];
+          item.re.lastIndex = 0;
+          if (item.re.test(out)) {
+            item.re.lastIndex = 0;
+            out = out.replace(item.re, (m, g1, g2) => {
+              counter.count++;
+              return item.label === "DB_URI_CREDS" ? `${g1}[REDACTED_DB_PASSWORD]${g2}` : `[REDACTED_${item.label}]`;
+            });
+          }
+        }
+        return out;
+      }
+      if (Array.isArray(value)) {
+        return value.map(v => sanitizeTraceData(v, counter));
+      }
+      if (value && typeof value === "object") {
+        const res = {};
+        const keys = Object.keys(value);
+        for (let i = 0; i < keys.length; i++) {
+          const k = keys[i];
+          if (DANGEROUS_KEYS[k]) continue;
+          if (k === "_searchBlob" || k === "_normStatus" || k === "_hasStateChange" || k === "_isBranch") continue;
+          res[k] = sanitizeTraceData(value[k], counter);
+        }
+        return res;
+      }
+      return value;
+    }
+
+    function exportSanitizedJsonl() {
+      if (!steps.length) return;
+      const counter = { count: 0 };
+      const cleanLines = steps.map(s => JSON.stringify(sanitizeTraceData(s, counter)));
+      const blob = new Blob([cleanLines.join("\n") + "\n"], { type: "application/x-ndjson;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const baseName = currentSourceName.replace(/\.(jsonl|json|txt|log)$/i, "").replace(/[^A-Za-z0-9_.-]/g, "_") || "chronos_trace";
+      const dl = document.createElement("a");
+      dl.href = url;
+      dl.download = `${baseName}.sanitized.jsonl`;
+      document.body.appendChild(dl);
+      dl.click();
+      document.body.removeChild(dl);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast(`Exported ${steps.length} steps (${counter.count} secret(s) redacted)`);
+    }
+
+    // File Input & Drag-and-Drop Setup
     function handleFileSelect(event) {
-      const file = event.target.files[0];
+      const file = event.target.files && event.target.files[0];
       if (!file) return;
+      readFileObject(file);
+      event.target.value = "";
+    }
 
+    function readFileObject(file) {
       const reader = new FileReader();
       reader.onload = function(e) {
-        parseJSONL(e.target.result);
+        parseJSONL(String(e.target.result || ""), file.name);
       };
       reader.readAsText(file);
     }
 
-    function parseJSONL(text) {
-      const lines = text.split("\n");
-      steps = [];
-      lines.forEach((line, idx) => {
-        line = line.trim();
-        if (line) {
-          try {
-            const parsed = JSON.parse(line);
-            steps.push(parsed);
-          } catch (err) {
-            console.warn(`Line ${idx} parse error:`, err);
+    function parseJSONL(text, sourceName = "pasted_trace.jsonl") {
+      const trimmedWhole = text.trim();
+      const parsedSteps = [];
+      const rejections = [];
+
+      // Also accept a JSON array of step objects if user drops a .json array file
+      if (trimmedWhole.startsWith("[") && trimmedWhole.endsWith("]")) {
+        try {
+          const arr = JSON.parse(trimmedWhole);
+          if (Array.isArray(arr)) {
+            arr.forEach((item, idx) => {
+              const check = isValidTraceStep(item);
+              if (check.ok) parsedSteps.push(clonePlainRecord(item));
+              else rejections.push({ line: idx + 1, reason: check.reason, preview: JSON.stringify(item).slice(0, 120) });
+            });
+            finalizeTraceLoad(parsedSteps, rejections, sourceName);
+            return;
           }
+        } catch (_arrErr) {
+          // Fall through to line-by-line JSONL diagnostics
+        }
+      }
+
+      const lines = text.split(/\r?\n/);
+      lines.forEach((rawLine, idx) => {
+        const line = rawLine.trim();
+        if (!line) return;
+        try {
+          const obj = JSON.parse(line);
+          const check = isValidTraceStep(obj);
+          if (check.ok) {
+            parsedSteps.push(clonePlainRecord(obj));
+          } else {
+            rejections.push({ line: idx + 1, reason: check.reason, preview: line.slice(0, 120) });
+          }
+        } catch (err) {
+          rejections.push({ line: idx + 1, reason: `Malformed JSON (${err.message})`, preview: line.slice(0, 120) });
         }
       });
 
-      if (steps.length > 0) {
-        loadTrajectory(steps);
+      finalizeTraceLoad(parsedSteps, rejections, sourceName);
+    }
+
+    function finalizeTraceLoad(parsedSteps, rejections, sourceName) {
+      parseRejections = rejections;
+      currentSourceName = sourceName;
+      currentFormatLabel = parsedSteps.length ? detectTraceFormat(parsedSteps) : "Invalid Trace";
+      updateProvenanceBanner(parsedSteps.length, rejections.length);
+
+      if (parsedSteps.length > 0) {
+        loadTrajectory(parsedSteps, sourceName, rejections);
       } else {
-        alert("Failed to parse valid JSONL steps from file.");
+        steps = [];
+        filteredIndices = [];
+        document.getElementById("diagnosticsDrawer").classList.add("open");
+        document.getElementById("rejectedCountBtn").setAttribute("aria-expanded", "true");
+        showToast(`0 valid steps in ${sourceName} (${rejections.length} line(s) rejected)`);
       }
+    }
+
+    function updateProvenanceBanner(acceptedCount, rejectedCount) {
+      document.getElementById("sourceFileName").textContent = currentSourceName;
+      document.getElementById("detectedFormat").textContent = currentFormatLabel;
+      document.getElementById("acceptedCountBadge").textContent = `${acceptedCount} accepted`;
+
+      const rejBtn = document.getElementById("rejectedCountBtn");
+      const drawer = document.getElementById("diagnosticsDrawer");
+      if (rejectedCount > 0) {
+        rejBtn.style.display = "inline-block";
+        rejBtn.textContent = `${rejectedCount} rejected (view lines)`;
+        drawer.innerHTML = parseRejections.map(r =>
+          `<div class="diag-row"><strong>Line ${r.line}:</strong> ${escapeHtml(r.reason)} — <code>${escapeHtml(r.preview)}</code></div>`
+        ).join("");
+      } else {
+        rejBtn.style.display = "none";
+        rejBtn.setAttribute("aria-expanded", "false");
+        drawer.classList.remove("open");
+        drawer.innerHTML = "";
+      }
+    }
+
+    function toggleDiagnosticsDrawer() {
+      const drawer = document.getElementById("diagnosticsDrawer");
+      const btn = document.getElementById("rejectedCountBtn");
+      const isOpen = drawer.classList.toggle("open");
+      btn.setAttribute("aria-expanded", isOpen ? "true" : "false");
     }
 
     function loadSample(key) {
-      if (SAMPLES[key]) {
-        loadTrajectory(SAMPLES[key]);
+      if (!SAMPLES[key]) return;
+      const sampleNames = {
+        langgraph: "sample_langgraph_chronos.jsonl",
+        crewai: "sample_crewai_chronos.jsonl",
+        claude: "sample_claude_thinking.jsonl",
+        swarm: "sample_swarm_log.jsonl"
+      };
+      const cloned = SAMPLES[key].map(s => clonePlainRecord(s));
+      parseRejections = [];
+      currentSourceName = sampleNames[key] || `${key}.jsonl`;
+      currentFormatLabel = detectTraceFormat(cloned);
+      updateProvenanceBanner(cloned.length, 0);
+      loadTrajectory(cloned, currentSourceName, []);
+    }
+
+    function indexTrajectoryData(rawSteps) {
+      const idToIndex = new Map();
+      const parentCounts = new Map();
+
+      for (let i = 0; i < rawSteps.length; i++) {
+        const s = rawSteps[i];
+        const sid = s.step_id || `step-${i}`;
+        s.step_id = sid;
+        idToIndex.set(sid, i);
+        if (s.parent_id) {
+          parentCounts.set(s.parent_id, (parentCounts.get(s.parent_id) || 0) + 1);
+        }
+      }
+
+      cumulativeStates = new Array(rawSteps.length);
+      for (let i = 0; i < rawSteps.length; i++) {
+        const s = rawSteps[i];
+        let baseState = {};
+        if (s.parent_id && idToIndex.has(s.parent_id)) {
+          const pIdx = idToIndex.get(s.parent_id);
+          if (pIdx < i) baseState = cumulativeStates[pIdx] || {};
+        } else if (i > 0 && s.parent_id === undefined) {
+          baseState = cumulativeStates[i - 1] || {};
+        }
+        const own = extractStepOwnState(s);
+        cumulativeStates[i] = mergeRecords(baseState, own);
+
+        const prevCompare = (s.parent_id && idToIndex.has(s.parent_id))
+          ? cumulativeStates[idToIndex.get(s.parent_id)]
+          : (i > 0 ? cumulativeStates[i - 1] : {});
+
+        s._normStatus = normalizeStepStatus(s);
+        s._isBranch = Boolean((s.parent_id && parentCounts.get(s.parent_id) > 1) || parentCounts.get(s.step_id) > 1);
+        s._hasStateChange = JSON.stringify(prevCompare || {}) !== JSON.stringify(cumulativeStates[i] || {});
+        s._parentIndex = (s.parent_id && idToIndex.has(s.parent_id)) ? idToIndex.get(s.parent_id) : (i > 0 ? i - 1 : null);
+
+        // Precompute full-payload lowercase search blob
+        s._searchBlob = [
+          s.role || "",
+          s.source || "",
+          s.type || "",
+          s._normStatus,
+          s.step_id || "",
+          s.parent_id || "",
+          s.run_id || "",
+          s.created_at || "",
+          s.thinking || "",
+          typeof s.content === "string" ? s.content : JSON.stringify(s.content || {}),
+          JSON.stringify(s.state || {})
+        ].join(" ").toLowerCase();
       }
     }
 
-    function loadTrajectory(data) {
+    function loadTrajectory(data, sourceName = currentSourceName, rejections = parseRejections) {
+      if (isPlaying) togglePlay();
       steps = data;
       currentIndex = 0;
-      
-      // Update UI Controls
+      diffBaselineIndex = null;
+      currentSourceName = sourceName;
+      parseRejections = rejections;
+      currentFormatLabel = detectTraceFormat(steps);
+      updateProvenanceBanner(steps.length, rejections.length);
+
+      indexTrajectoryData(steps);
+
       const slider = document.getElementById("stepSlider");
-      slider.max = steps.length - 1;
+      slider.max = Math.max(0, steps.length - 1);
       slider.value = 0;
       slider.disabled = false;
 
@@ -447,85 +1556,461 @@
       document.getElementById("playBtn").disabled = false;
       document.getElementById("nextBtn").disabled = false;
       document.getElementById("shareBtn").disabled = false;
+      document.getElementById("exportSanitizedBtn").disabled = false;
       document.getElementById("alertToggle").disabled = false;
-      document.getElementById("totalStepsBadge").innerText = `${steps.length} steps`;
 
-      renderStepList();
-      selectStep(0);
+      recomputeFilteredIndices();
+      selectStep(0, true);
     }
 
-    function renderStepList(filterKeyword = "") {
-      const container = document.getElementById("stepList");
-      container.innerHTML = "";
+    function recomputeFilteredIndices() {
+      const q = currentSearchQuery.trim().toLowerCase();
+      filteredIndices = [];
 
-      steps.forEach((step, idx) => {
+      for (let i = 0; i < steps.length; i++) {
+        const s = steps[i];
+        const isErr = s._normStatus === "error";
+        if (highlightErrorsOnly && !isErr) continue;
+        if (activeQuickFilter === "errors" && !isErr) continue;
+        if (activeQuickFilter === "branches" && !s._isBranch) continue;
+        if (activeQuickFilter === "thinking" && !s.thinking) continue;
+        if (activeQuickFilter === "state" && !s._hasStateChange) continue;
+        if (q && !s._searchBlob.includes(q)) continue;
+        filteredIndices.push(i);
+      }
+
+      const badge = document.getElementById("totalStepsBadge");
+      if (filteredIndices.length === steps.length) {
+        badge.textContent = `${steps.length} steps`;
+      } else {
+        badge.textContent = `${filteredIndices.length} / ${steps.length} steps`;
+      }
+
+      setupVirtualListContainer();
+      renderVirtualRows();
+    }
+
+    function setupVirtualListContainer() {
+      const list = document.getElementById("stepList");
+      if (!steps.length) return;
+      let spacer = document.getElementById("virtualSpacer");
+      if (!spacer) {
+        list.innerHTML = '<div class="virtual-spacer" id="virtualSpacer"></div>';
+        spacer = document.getElementById("virtualSpacer");
+        list.onscroll = () => renderVirtualRows();
+      }
+      spacer.style.height = `${Math.max(filteredIndices.length * ROW_HEIGHT, 68)}px`;
+    }
+
+    function renderVirtualRows() {
+      const list = document.getElementById("stepList");
+      const spacer = document.getElementById("virtualSpacer");
+      if (!spacer) return;
+
+      if (filteredIndices.length === 0) {
+        spacer.innerHTML = '<div style="padding:24px 16px; text-align:center; color:var(--text-muted); font-size:0.84rem;">No steps match the active search or filter.</div>';
+        return;
+      }
+
+      const scrollTop = list.scrollTop;
+      const viewportH = list.clientHeight || 520;
+      const startPos = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN);
+      const endPos = Math.min(filteredIndices.length, Math.ceil((scrollTop + viewportH) / ROW_HEIGHT) + OVERSCAN);
+
+      let html = "";
+      for (let pos = startPos; pos < endPos; pos++) {
+        const idx = filteredIndices[pos];
+        const step = steps[idx];
         const role = step.role || step.source || "Agent";
         const type = step.type || "STEP";
-        const isError = step.status === "ERROR" || (step.content && step.content.status === "FAILED");
+        const isError = step._normStatus === "error";
+        const isActive = idx === currentIndex;
+        const topPx = pos * ROW_HEIGHT;
+        const branchPill = step._isBranch ? `<span class="branch-tag">⑂ ${escapeHtml(step.parent_id || "fork")}</span>` : "";
 
-        if (highlightErrorsOnly && !isError) return;
-        
-        if (filterKeyword && !role.toLowerCase().includes(filterKeyword.toLowerCase()) && !type.toLowerCase().includes(filterKeyword.toLowerCase())) {
-          return;
-        }
-
-        const item = document.createElement("div");
-        item.className = `step-item ${idx === currentIndex ? 'active' : ''} ${isError ? 'is-error' : ''}`;
-        item.onclick = () => selectStep(idx);
-
-        item.innerHTML = `
-          <div class="step-meta">
-            <span class="role-badge">${escapeHtml(role)}</span>
-            <span>Step #${idx + 1}</span>
+        html += `
+          <div class="step-item ${isActive ? "active" : ""} ${isError ? "is-error" : ""}"
+               role="option"
+               aria-selected="${isActive ? "true" : "false"}"
+               data-step-index="${idx}"
+               style="top:${topPx}px;"
+               onclick="selectStep(${idx})">
+            <div class="step-meta">
+              <span class="role-badge">${escapeHtml(role)}</span>
+              <span>#${idx + 1} • ${escapeHtml(step._normStatus.toUpperCase())}</span>
+            </div>
+            <div class="step-title">${escapeHtml(type)} ${isError ? "⚠️" : ""} ${branchPill}</div>
           </div>
-          <div class="step-title">${escapeHtml(type)} ${isError ? '⚠️' : ''}</div>
         `;
-        container.appendChild(item);
-      });
+      }
+      spacer.innerHTML = html;
     }
 
-    function selectStep(index) {
+    function ensureActiveStepVisible(index) {
+      const list = document.getElementById("stepList");
+      const pos = filteredIndices.indexOf(index);
+      if (pos < 0 || !list) return;
+      const rowTop = pos * ROW_HEIGHT;
+      const rowBottom = rowTop + ROW_HEIGHT;
+      const viewTop = list.scrollTop;
+      const viewBottom = viewTop + (list.clientHeight || 500);
+      if (rowTop < viewTop) {
+        list.scrollTo({ top: rowTop, behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      } else if (rowBottom > viewBottom) {
+        list.scrollTo({ top: rowBottom - (list.clientHeight || 500), behavior: prefersReducedMotion() ? "auto" : "smooth" });
+      }
+    }
+
+    function onSearchInput(val) {
+      currentSearchQuery = val || "";
+      if (!steps.length) return;
+      recomputeFilteredIndices();
+    }
+
+    function filterSteps(val) {
+      onSearchInput(val);
+    }
+
+    function setQuickFilter(mode) {
+      activeQuickFilter = mode;
+      document.querySelectorAll(".chip").forEach(btn => {
+        btn.classList.toggle("active", btn.getAttribute("data-filter") === mode);
+      });
+      if (steps.length) recomputeFilteredIndices();
+    }
+
+    function selectStep(index, forceScroll = false) {
       if (index < 0 || index >= steps.length) return;
       currentIndex = index;
+      diffBaselineIndex = null;
 
       document.getElementById("stepSlider").value = index;
-      document.getElementById("stepCounter").innerText = `Step ${index + 1} / ${steps.length}`;
+      document.getElementById("stepCounter").textContent = `Step ${index + 1} / ${steps.length}`;
 
-      const items = document.querySelectorAll(".step-item");
-      items.forEach((item, idx) => {
-        item.classList.toggle("active", idx === index);
-      });
-
-      renderInspector(steps[index]);
+      if (forceScroll) ensureActiveStepVisible(index);
+      renderVirtualRows();
+      renderInspector(steps[index], index);
     }
 
-    function renderInspector(step) {
+    function switchInspectorTab(tabName) {
+      activeTab = tabName;
+      ["overview", "diff", "dag", "raw"].forEach(t => {
+        const btn = document.getElementById(`tab-${t}`);
+        const selected = t === tabName;
+        btn.classList.toggle("active", selected);
+        btn.setAttribute("aria-selected", selected ? "true" : "false");
+      });
+      document.getElementById("inspectorContent").setAttribute("aria-labelledby", `tab-${tabName}`);
+      if (steps.length) {
+        renderInspector(steps[currentIndex], currentIndex);
+      }
+    }
+
+    function flattenForDiff(obj, prefix = "", out = {}) {
+      if (!obj || typeof obj !== "object") return out;
+      const keys = Object.keys(obj);
+      for (let i = 0; i < keys.length; i++) {
+        const k = keys[i];
+        if (DANGEROUS_KEYS[k]) continue;
+        const pathKey = prefix ? `${prefix}.${k}` : k;
+        const val = obj[k];
+        if (val && typeof val === "object" && !Array.isArray(val) && Object.keys(val).length > 0) {
+          flattenForDiff(val, pathKey, out);
+        } else {
+          out[pathKey] = val;
+        }
+      }
+      return out;
+    }
+
+    function computeStateDiff(beforeObj, afterObj) {
+      const flatA = flattenForDiff(beforeObj || {});
+      const flatB = flattenForDiff(afterObj || {});
+      const allKeys = Array.from(new Set([...Object.keys(flatA), ...Object.keys(flatB)])).sort();
+      const entries = [];
+      let added = 0, modified = 0, removed = 0, unchanged = 0;
+
+      for (let i = 0; i < allKeys.length; i++) {
+        const k = allKeys[i];
+        const inA = Object.prototype.hasOwnProperty.call(flatA, k);
+        const inB = Object.prototype.hasOwnProperty.call(flatB, k);
+        const strA = inA ? JSON.stringify(flatA[k]) : undefined;
+        const strB = inB ? JSON.stringify(flatB[k]) : undefined;
+
+        if (!inA && inB) {
+          added++;
+          entries.push({ kind: "added", key: k, after: strB });
+        } else if (inA && !inB) {
+          removed++;
+          entries.push({ kind: "removed", key: k, before: strA });
+        } else if (strA !== strB) {
+          modified++;
+          entries.push({ kind: "modified", key: k, before: strA, after: strB });
+        } else {
+          unchanged++;
+          entries.push({ kind: "unchanged", key: k, value: strB });
+        }
+      }
+      return { entries, added, modified, removed, unchanged };
+    }
+
+    function onDiffBaselineChange(val) {
+      diffBaselineIndex = val === "initial" ? -1 : parseInt(val, 10);
+      renderInspector(steps[currentIndex], currentIndex);
+    }
+
+    function renderStateDiffView(step, idx) {
+      const defaultBase = step._parentIndex !== null && step._parentIndex !== undefined ? step._parentIndex : -1;
+      const baseIdx = diffBaselineIndex !== null ? diffBaselineIndex : defaultBase;
+      const beforeState = baseIdx >= 0 && baseIdx < cumulativeStates.length ? cumulativeStates[baseIdx] : {};
+      const afterState = cumulativeStates[idx] || {};
+      const diff = computeStateDiff(beforeState, afterState);
+
+      let optionsHtml = `<option value="initial" ${baseIdx === -1 ? "selected" : ""}>Initial Empty State (Genesis)</option>`;
+      for (let i = 0; i < steps.length; i++) {
+        if (i === idx) continue;
+        const label = `#${i + 1} ${steps[i].role || "Agent"} (${steps[i].step_id})`;
+        optionsHtml += `<option value="${i}" ${baseIdx === i ? "selected" : ""}>${escapeHtml(label)}</option>`;
+      }
+
+      const rowsHtml = diff.entries.length === 0
+        ? '<div class="diff-row diff-unchanged">No structured state fields recorded on either step.</div>'
+        : diff.entries.map(e => {
+            if (e.kind === "added") {
+              return `<div class="diff-row diff-added">+ <strong>${escapeHtml(e.key)}</strong>: ${escapeHtml(e.after)}</div>`;
+            }
+            if (e.kind === "removed") {
+              return `<div class="diff-row diff-removed">- <strong>${escapeHtml(e.key)}</strong>: ${escapeHtml(e.before)}</div>`;
+            }
+            if (e.kind === "modified") {
+              return `<div class="diff-row diff-modified">~ <strong>${escapeHtml(e.key)}</strong>: ${escapeHtml(e.before)} → <strong>${escapeHtml(e.after)}</strong></div>`;
+            }
+            return `<div class="diff-row diff-unchanged">= <strong>${escapeHtml(e.key)}</strong>: ${escapeHtml(e.value)}</div>`;
+          }).join("");
+
+      return `
+        <div class="section-box">
+          <div class="diff-toolbar">
+            <div>
+              <strong>Compare Baseline:</strong>
+              <select class="diff-select" id="diffBaselineSelect" aria-label="Select baseline step for state comparison" onchange="onDiffBaselineChange(this.value)">
+                ${optionsHtml}
+              </select>
+              <span style="margin-left:6px;">→ <strong>Step #${idx + 1} (${escapeHtml(step.step_id)})</strong></span>
+            </div>
+            <div style="display:flex; gap:8px;">
+              <span class="status-badge status-ok">+${diff.added} added</span>
+              <span class="status-badge" style="background:rgba(245,158,11,0.2);color:#fde68a;">~${diff.modified} changed</span>
+              <span class="status-badge status-error">-${diff.removed} removed</span>
+            </div>
+          </div>
+          <div>${rowsHtml}</div>
+        </div>
+      `;
+    }
+
+    function renderDagView() {
+      // Layout nodes by topological depth (x) and lane within depth (y)
+      const depths = new Array(steps.length).fill(0);
+      const laneCounts = new Map();
+      const coords = new Array(steps.length);
+
+      for (let i = 0; i < steps.length; i++) {
+        const pIdx = steps[i]._parentIndex;
+        depths[i] = (pIdx !== null && pIdx >= 0 && pIdx < i) ? depths[pIdx] + 1 : (i === 0 ? 0 : depths[i - 1] + 1);
+        const d = depths[i];
+        const lane = laneCounts.get(d) || 0;
+        laneCounts.set(d, lane + 1);
+        coords[i] = { depth: d, lane };
+      }
+
+      const maxDepth = Math.max(...depths, 0);
+      const maxLane = Math.max(...Array.from(laneCounts.values()), 1);
+      const NODE_W = 190;
+      const NODE_H = 58;
+      const GAP_X = 240;
+      const GAP_Y = 86;
+      const PAD = 28;
+      const svgW = Math.max(640, PAD * 2 + (maxDepth + 1) * GAP_X);
+      const svgH = Math.max(240, PAD * 2 + maxLane * GAP_Y);
+
+      let edgesSvg = "";
+      let nodesSvg = "";
+
+      const renderLimit = Math.min(steps.length, 400);
+      for (let i = 0; i < renderLimit; i++) {
+        const s = steps[i];
+        const c = coords[i];
+        const x = PAD + c.depth * GAP_X;
+        const y = PAD + c.lane * GAP_Y;
+        c.x = x;
+        c.y = y;
+
+        const pIdx = s._parentIndex;
+        if (pIdx !== null && pIdx >= 0 && pIdx < i && coords[pIdx]) {
+          const px = coords[pIdx].x + NODE_W;
+          const py = coords[pIdx].y + NODE_H / 2;
+          const tx = x;
+          const ty = y + NODE_H / 2;
+          const mx = (px + tx) / 2;
+          const stroke = s._normStatus === "error" ? "#ef4444" : "#6366f1";
+          edgesSvg += `<path d="M ${px} ${py} C ${mx} ${py}, ${mx} ${ty}, ${tx} ${ty}" fill="none" stroke="${stroke}" stroke-width="2" opacity="0.8"/>`;
+        }
+
+        const isSel = i === currentIndex;
+        const isErr = s._normStatus === "error";
+        const border = isSel ? "#10b981" : (isErr ? "#ef4444" : "#334155");
+        const fill = isSel ? "#0c2922" : (isErr ? "#2a1215" : "#111827");
+        const roleShort = String(s.role || "Agent").slice(0, 23);
+        const idShort = String(s.step_id || `step-${i}`).slice(0, 22);
+
+        nodesSvg += `
+          <g class="dag-node-group" data-dag-index="${i}" tabindex="0" role="button" aria-label="Graph node step ${i + 1} ${escapeHtml(roleShort)}"
+             onclick="selectStep(${i}, true)"
+             onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();selectStep(${i}, true);}">
+            <rect x="${x}" y="${y}" width="${NODE_W}" height="${NODE_H}" rx="8" fill="${fill}" stroke="${border}" stroke-width="${isSel ? 2.5 : 1.5}"/>
+            <text x="${x + 10}" y="${y + 22}" fill="#f8fafc" font-size="12" font-weight="700">#${i + 1} ${escapeHtml(roleShort)}</text>
+            <text x="${x + 10}" y="${y + 42}" fill="#94a3b8" font-size="11" font-family="monospace">${escapeHtml(idShort)} • ${escapeHtml(s._normStatus.toUpperCase())}</text>
+          </g>
+        `;
+      }
+
+      const capNote = steps.length > renderLimit
+        ? `<div style="padding:8px 12px; font-size:0.78rem; color:var(--warning);">Showing first ${renderLimit} of ${steps.length} nodes in SVG DAG view; virtualized timeline navigates all ${steps.length} steps.</div>`
+        : "";
+
+      return `
+        <div class="section-box">
+          <div class="box-header">
+            <span>⑂ Execution Lineage &amp; Branching DAG (Click any node to jump)</span>
+            <span class="status-badge status-ok">${steps.length} nodes</span>
+          </div>
+          ${capNote}
+          <div class="dag-container">
+            <svg width="${svgW}" height="${svgH}" role="img" aria-label="Execution Directed Acyclic Graph">
+              ${edgesSvg}
+              ${nodesSvg}
+            </svg>
+          </div>
+        </div>
+      `;
+    }
+
+    function renderInspector(step, idx) {
       const container = document.getElementById("inspectorContent");
-      document.getElementById("inspectorTitle").innerText = `${step.role || 'Agent'} - ${step.type || 'Step Details'}`;
-      document.getElementById("stepTimestamp").innerText = step.created_at || new Date().toISOString();
+      const role = step.role || step.source || "Agent";
+      const type = step.type || "Step Details";
+      const normStatus = step._normStatus || normalizeStepStatus(step);
 
-      let html = '';
+      document.getElementById("inspectorTitle").textContent = `#${idx + 1} ${role} — ${type}`;
+      document.getElementById("stepTimestamp").textContent = step.created_at || "timestamp-unset";
 
-      if (step.thinking) {
+      const statusBadge = document.getElementById("inspectorStatusBadge");
+      statusBadge.style.display = "inline-block";
+      statusBadge.className = `status-badge status-${normStatus}`;
+      statusBadge.textContent = normStatus.toUpperCase();
+
+      if (activeTab === "diff") {
+        container.innerHTML = renderStateDiffView(step, idx);
+        return;
+      }
+
+      if (activeTab === "dag") {
+        container.innerHTML = renderDagView();
+        return;
+      }
+
+      if (activeTab === "raw") {
+        const cleanCopy = sanitizeTraceData(step, { count: 0 });
+        // Show actual unredacted local step without internal _ keys
+        const rawView = {};
+        Object.keys(step).forEach(k => {
+          if (!k.startsWith("_")) rawView[k] = step[k];
+        });
+        container.innerHTML = `
+          <div class="section-box">
+            <div class="box-header">
+              <span>🧾 Raw Step Record</span>
+              <span class="status-badge status-${normStatus}">${escapeHtml(step.step_id || `step-${idx}`)}</span>
+            </div>
+            <div class="box-body">${escapeHtml(JSON.stringify(rawView, null, 2))}</div>
+          </div>
+        `;
+        return;
+      }
+
+      // Overview Tab
+      let html = `
+        <div class="section-box">
+          <div class="box-header">
+            <span>🔎 Step Provenance &amp; Lineage</span>
+            <span class="status-badge status-${normStatus}">${escapeHtml(normStatus.toUpperCase())}</span>
+          </div>
+          <div class="box-body" style="display:flex; gap:18px; flex-wrap:wrap; font-size:0.78rem; color:var(--text-muted);">
+            <span><strong>Step ID:</strong> ${escapeHtml(step.step_id || `step-${idx}`)}</span>
+            <span><strong>Parent ID:</strong> ${escapeHtml(step.parent_id || "none (root)")}</span>
+            <span><strong>Run ID:</strong> ${escapeHtml(step.run_id || "local")}</span>
+            ${step.duration_ms !== undefined ? `<span><strong>Duration:</strong> ${escapeHtml(step.duration_ms)} ms</span>` : ""}
+          </div>
+        </div>
+      `;
+
+      const hasThinking = Boolean(step.thinking && String(step.thinking).trim().length > 0);
+      const hasContent = Boolean(
+        step.content !== undefined &&
+        step.content !== null &&
+        !(typeof step.content === "object" && !Array.isArray(step.content) && Object.keys(step.content).length === 0) &&
+        String(step.content) !== ""
+      );
+
+      if (hasThinking) {
         html += `
           <div class="section-box">
             <div class="box-header">
-              <span>🧠 Extended Thinking & Monologue</span>
-              <span class="status-badge status-success">Internal Monologue</span>
+              <span>🧠 Extended Thinking &amp; Reasoning</span>
+              <span class="status-badge status-ok">Monologue</span>
             </div>
             <div class="box-body" style="color: #6ee7b7;">${escapeHtml(step.thinking)}</div>
           </div>
         `;
       }
 
-      if (step.content) {
+      if (hasContent) {
+        const contentText = typeof step.content === "string"
+          ? step.content
+          : JSON.stringify(step.content, null, 2);
         html += `
           <div class="section-box">
             <div class="box-header">
-              <span>📦 Step Execution Content & State Mutations</span>
-              <span class="status-badge status-success">JSON Payload</span>
+              <span>📦 Step Execution Payload</span>
+              <span class="status-badge status-${normStatus}">Payload</span>
             </div>
-            <div class="box-body" style="color: #93c5fd;">${escapeHtml(JSON.stringify(step.content, null, 2))}</div>
+            <div class="box-body" style="color: #93c5fd;">${escapeHtml(contentText)}</div>
+          </div>
+        `;
+      }
+
+      if (!hasThinking && !hasContent) {
+        html += `
+          <div class="section-box" id="emptyStepNotice">
+            <div class="box-header">
+              <span>ℹ️ Minimal / Metadata-Only Step</span>
+              <span class="status-badge status-${normStatus}">${escapeHtml(normStatus.toUpperCase())}</span>
+            </div>
+            <div class="box-body" style="color: var(--text-muted);">No thinking monologue or content payload was recorded for this step. Inspect the cumulative State Snapshot below, switch to State Diff, or inspect Raw Step JSON.</div>
+          </div>
+        `;
+      }
+
+      const cumState = cumulativeStates[idx] || {};
+      if (Object.keys(cumState).length > 0) {
+        html += `
+          <div class="section-box">
+            <div class="box-header">
+              <span>🗂️ Cumulative State Snapshot at Step #${idx + 1}</span>
+              <button type="button" class="btn" style="padding:3px 8px; font-size:0.72rem;" onclick="switchInspectorTab('diff')">Compare Before → After</button>
+            </div>
+            <div class="box-body" style="color: #e2e8f0;">${escapeHtml(JSON.stringify(cumState, null, 2))}</div>
           </div>
         `;
       }
@@ -533,28 +2018,85 @@
       container.innerHTML = html;
     }
 
-    function generateShareLink() {
-      if (!steps || steps.length === 0) return;
-      const jsonStr = JSON.stringify(steps);
+    // Consent-Gated Share Modal
+    function openShareModal() {
+      if (!steps.length) return;
+      const counter = { count: 0 };
+      const previewClean = steps.map(s => sanitizeTraceData(s, counter));
+      const rawJson = JSON.stringify(previewClean);
+      const byteLen = new TextEncoder().encode(rawJson).length;
+
+      document.getElementById("shareDiagnosticsSummary").textContent =
+        `Trace size: ${(byteLen / 1024).toFixed(1)} KB (${steps.length} steps) • Detected credentials requiring redaction: ${counter.count}`;
+      document.getElementById("shareConsentCheckbox").checked = false;
+      document.getElementById("confirmShareBtn").disabled = true;
+      document.getElementById("shareModal").classList.add("open");
+    }
+
+    function closeShareModal() {
+      document.getElementById("shareModal").classList.remove("open");
+    }
+
+    function clearUrlHashTrace() {
+      if (window.location.hash) {
+        history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      closeShareModal();
+      showToast("Cleared #trace fragment from browser URL bar.");
+    }
+
+    function confirmGenerateShareLink() {
+      if (!steps.length) return;
+      const shouldSanitize = document.getElementById("shareSanitizeCheckbox").checked;
+      const counter = { count: 0 };
+      const payloadSteps = shouldSanitize
+        ? steps.map(s => sanitizeTraceData(s, counter))
+        : steps.map(s => {
+            const copy = {};
+            Object.keys(s).forEach(k => { if (!k.startsWith("_")) copy[k] = s[k]; });
+            return copy;
+          });
+
+      const jsonStr = JSON.stringify(payloadSteps);
       const bytes = new TextEncoder().encode(jsonStr);
       let bin = "";
       for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
       const encoded = btoa(bin);
-      if (encoded.length > 65536) {
-        alert("Trace exceeds 64 KB URL fragment limit. Share the .jsonl file directly.");
+      if (encoded.length > 131072) {
+        showToast("Encoded trace exceeds 128 KB safe URL fragment budget. Use Export Sanitized JSONL instead.");
         return;
       }
+
       const shareUrl = `${window.location.origin}${window.location.pathname}#trace=${encoded}`;
       window.location.hash = `trace=${encoded}`;
+      closeShareModal();
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(shareUrl).then(() => {
-          alert(`Trace link copied to clipboard (${encoded.length} chars).`);
+          showToast(`Share URL copied (${encoded.length} chars, ${counter.count} secret(s) redacted).`);
         }).catch(() => {
-          alert(`Trace URL updated in address bar (${encoded.length} chars).`);
+          showToast(`Share URL written to address bar (${encoded.length} chars).`);
         });
       } else {
-        alert(`Trace URL updated in address bar (${encoded.length} chars).`);
+        showToast(`Share URL written to address bar (${encoded.length} chars).`);
+      }
+    }
+
+    // Paste JSONL Modal
+    function openPasteModal() {
+      document.getElementById("pasteModal").classList.add("open");
+      document.getElementById("pasteTextarea").focus();
+    }
+
+    function closePasteModal() {
+      document.getElementById("pasteModal").classList.remove("open");
+    }
+
+    function submitPastedJsonl() {
+      const val = document.getElementById("pasteTextarea").value || "";
+      closePasteModal();
+      if (val.trim()) {
+        parseJSONL(val, "pasted_trace.jsonl");
       }
     }
 
@@ -566,44 +2108,51 @@
         const bin = atob(b64);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-        const parsed = JSON.parse(new TextDecoder().decode(bytes));
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          loadTrajectory(parsed);
-        }
+        const decodedText = new TextDecoder().decode(bytes);
+        parseJSONL(decodedText, "shared_url_fragment.jsonl");
       } catch (err) {
-        console.warn("Invalid #trace hash payload:", err);
+        parseRejections = [{ line: 1, reason: `Invalid #trace URL fragment (${err.message})`, preview: hash.slice(0, 60) }];
+        currentSourceName = "shared_url_fragment.jsonl";
+        currentFormatLabel = "Corrupt Fragment";
+        updateProvenanceBanner(0, 1);
       }
     }
 
-    window.addEventListener("DOMContentLoaded", loadTraceFromHash);
-
     function stepNext() {
-      if (currentIndex < steps.length - 1) {
-        selectStep(currentIndex + 1);
+      if (!filteredIndices.length) return;
+      const pos = filteredIndices.indexOf(currentIndex);
+      if (pos >= 0 && pos < filteredIndices.length - 1) {
+        selectStep(filteredIndices[pos + 1], true);
+      } else if (pos === -1 && currentIndex < steps.length - 1) {
+        selectStep(currentIndex + 1, true);
       } else if (isPlaying) {
         togglePlay();
       }
     }
 
     function stepPrev() {
-      if (currentIndex > 0) {
-        selectStep(currentIndex - 1);
+      if (!filteredIndices.length) return;
+      const pos = filteredIndices.indexOf(currentIndex);
+      if (pos > 0) {
+        selectStep(filteredIndices[pos - 1], true);
+      } else if (pos === -1 && currentIndex > 0) {
+        selectStep(currentIndex - 1, true);
       }
     }
 
     function onSliderChange(val) {
-      selectStep(parseInt(val, 10));
+      selectStep(parseInt(val, 10), true);
     }
 
     function togglePlay() {
+      if (!steps.length) return;
       isPlaying = !isPlaying;
       const playBtn = document.getElementById("playBtn");
-
       if (isPlaying) {
-        playBtn.innerText = "⏸️ Pause";
-        playInterval = setInterval(stepNext, 1200);
+        playBtn.textContent = "⏸️ Pause";
+        playInterval = setInterval(stepNext, 1100);
       } else {
-        playBtn.innerText = "▶️ Play";
+        playBtn.textContent = "▶️ Play";
         clearInterval(playInterval);
       }
     }
@@ -611,22 +2160,95 @@
     function toggleAlerts() {
       highlightErrorsOnly = !highlightErrorsOnly;
       const btn = document.getElementById("alertToggle");
-      btn.style.backgroundColor = highlightErrorsOnly ? "var(--danger)" : "var(--bg-hover)";
-      renderStepList();
+      btn.classList.toggle("btn-active", highlightErrorsOnly);
+      btn.setAttribute("aria-pressed", highlightErrorsOnly ? "true" : "false");
+      recomputeFilteredIndices();
     }
 
-    function filterSteps(kw) {
-      renderStepList(kw);
+    // Real Window + Dropzone Drag & Drop Listeners + Keyboard Navigation
+    function initDragAndDropAndShortcuts() {
+      let dragDepth = 0;
+      const overlay = document.getElementById("dragOverlay");
+
+      window.addEventListener("dragenter", (e) => {
+        e.preventDefault();
+        dragDepth++;
+        overlay.classList.add("visible");
+        const dz = document.getElementById("dropzone");
+        if (dz) dz.classList.add("drag-active");
+      });
+
+      window.addEventListener("dragover", (e) => {
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+      });
+
+      window.addEventListener("dragleave", (e) => {
+        e.preventDefault();
+        dragDepth = Math.max(0, dragDepth - 1);
+        if (dragDepth === 0) {
+          overlay.classList.remove("visible");
+          const dz = document.getElementById("dropzone");
+          if (dz) dz.classList.remove("drag-active");
+        }
+      });
+
+      window.addEventListener("drop", (e) => {
+        e.preventDefault();
+        dragDepth = 0;
+        overlay.classList.remove("visible");
+        const dz = document.getElementById("dropzone");
+        if (dz) dz.classList.remove("drag-active");
+
+        const dt = e.dataTransfer;
+        if (dt && dt.files && dt.files.length > 0) {
+          readFileObject(dt.files[0]);
+        } else if (dt) {
+          const textData = dt.getData("text/plain");
+          if (textData && textData.trim()) {
+            parseJSONL(textData, "dropped_text.jsonl");
+          }
+        }
+      });
+
+      window.addEventListener("keydown", (e) => {
+        const tag = (document.activeElement && document.activeElement.tagName) || "";
+        const inInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+        if (e.key === "Escape") {
+          closeShareModal();
+          closePasteModal();
+          document.getElementById("diagnosticsDrawer").classList.remove("open");
+          return;
+        }
+
+        if (inInput) return;
+
+        if (e.key === "/") {
+          e.preventDefault();
+          document.getElementById("searchInput").focus();
+        } else if (e.key === "ArrowDown" || e.key === "j") {
+          if (steps.length) { e.preventDefault(); stepNext(); }
+        } else if (e.key === "ArrowUp" || e.key === "k") {
+          if (steps.length) { e.preventDefault(); stepPrev(); }
+        } else if (e.key === "Home") {
+          if (filteredIndices.length) { e.preventDefault(); selectStep(filteredIndices[0], true); }
+        } else if (e.key === "End") {
+          if (filteredIndices.length) { e.preventDefault(); selectStep(filteredIndices[filteredIndices.length - 1], true); }
+        } else if (e.key === " ") {
+          if (steps.length && tag !== "BUTTON") { e.preventDefault(); togglePlay(); }
+        } else if (e.key === "d") {
+          if (steps.length) { e.preventDefault(); switchInspectorTab("diff"); }
+        } else if (e.key === "g") {
+          if (steps.length) { e.preventDefault(); switchInspectorTab("dag"); }
+        }
+      });
     }
 
-    function escapeHtml(str) {
-      return String(str)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
-    }
+    window.addEventListener("DOMContentLoaded", () => {
+      initDragAndDropAndShortcuts();
+      loadTraceFromHash();
+    });
   </script>
 </body>
 </html>

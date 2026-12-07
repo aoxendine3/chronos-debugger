@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "chronos-swarm-debugger"
+version = "2.0.0"
+description = "Offline, zero-network HTML5 time-travel debugger, DAG visualizer, state-diff inspector, and deterministic Python JSONL tracing SDK for multi-agent workflows."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.10"
+authors = [
+  { name = "Anthony Oxendine / XORAS Systems" }
+]
+keywords = ["agents", "debugger", "time-travel", "jsonl", "langgraph", "crewai", "observability", "offline"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+  "playwright>=1.45.0",
+]
+
+[tool.setuptools.packages.find]
+include = ["integrations*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

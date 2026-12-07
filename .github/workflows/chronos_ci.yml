@@ -2,7 +2,7 @@ name: Chronos Swarm Debugger CI & Secret Scan
 
 on:
   push:
-    branches: [ main, open-source-conversion ]
+    branches: [ main, product/hardening-and-polish, open-source-conversion ]
   pull_request:
     branches: [ main ]
 
@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   gauntlet:
-    name: Security & Air-Gap Gauntlet
+    name: Security, Exporter & Headless Browser E2E Gauntlet
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -22,14 +22,23 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up Node.js 22 (WebSocket CDP Driver)
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '22'
+
       - name: Install PyTest
         run: |
           python -m pip install --upgrade pip
           pip install pytest
 
-      - name: Run Chronos Security & Air-Gap Gauntlet
+      - name: Verify Exporter-to-UI Sample Parity
         run: |
-          pytest tests/test_chronos_gauntlet.py -v
+          python scripts/sync_samples.py --check
+
+      - name: Run Unit, Security & Real Headless Chrome E2E Suite
+        run: |
+          pytest tests/ -v
 
   secret-scan:
     name: Gitleaks Secret Scan
