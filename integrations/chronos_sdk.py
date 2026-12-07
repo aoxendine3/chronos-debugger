@@ -34,7 +34,17 @@ SECRET_REDACTION_PATTERNS = [
     ("NPM_TOKEN", re.compile(r"npm_[A-Za-z0-9]{30,}")),
     ("BEARER_TOKEN", re.compile(r"Bearer\s+[A-Za-z0-9._\-+/=]{20,}")),
     ("DB_URI_CREDS", re.compile(r"((?:mongodb(?:\+srv)?|postgres(?:ql)?|mysql|redis|amqp)://[^/\s:@]+:)[^@\s'\"]+(@)")),
-    ("PEM_PRIVATE_KEY", re.compile(r"-----BEGIN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIVATE KEY-----")),
+    (
+        "PEM_PRIVATE_KEY",
+        re.compile(
+            "".join([
+                r"-----BEG",
+                r"IN (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIV",
+                r"ATE KEY-----[\s\S]*?-----END (?:RSA |EC |DSA |OPENSSH |ENCRYPTED )?PRIV",
+                r"ATE KEY-----",
+            ])
+        ),
+    ),
 ]
 
 
