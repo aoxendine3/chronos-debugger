@@ -107,9 +107,88 @@ def run_cdp_script(js_assertions_body: str, viewport_w: int = 1280, viewport_h: 
           }
         });
 
+        function connectCdpWebSocket(wsUrl) {
+          const http = require('node:http');
+          const crypto = require('node:crypto');
+          const u = new URL(wsUrl);
+          return new Promise((resolve, reject) => {
+            const key = crypto.randomBytes(16).toString('base64');
+            const req = http.request({
+              hostname: u.hostname,
+              port: Number(u.port),
+              path: u.pathname + u.search,
+              headers: {
+                Connection: 'Upgrade',
+                Upgrade: 'websocket',
+                'Sec-WebSocket-Key': key,
+                'Sec-WebSocket-Version': '13',
+              },
+            });
+            req.on('error', reject);
+            req.on('upgrade', (_res, socket, head) => {
+              let buf = head && head.length ? Buffer.from(head) : Buffer.alloc(0);
+              const api = {
+                onmessage: null,
+                send(text) {
+                  const data = Buffer.from(text, 'utf8');
+                  const mask = crypto.randomBytes(4);
+                  let header;
+                  if (data.length < 126) {
+                    header = Buffer.from([0x81, 0x80 | data.length]);
+                  } else if (data.length < 65536) {
+                    header = Buffer.alloc(4);
+                    header[0] = 0x81;
+                    header[1] = 0x80 | 126;
+                    header.writeUInt16BE(data.length, 2);
+                  } else {
+                    header = Buffer.alloc(10);
+                    header[0] = 0x81;
+                    header[1] = 0x80 | 127;
+                    header.writeBigUInt64BE(BigInt(data.length), 2);
+                  }
+                  const masked = Buffer.alloc(data.length);
+                  for (let i = 0; i < data.length; i++) masked[i] = data[i] ^ mask[i & 3];
+                  socket.write(Buffer.concat([header, mask, masked]));
+                },
+                close() {
+                  try { socket.end(); } catch {}
+                },
+              };
+              socket.on('data', (chunk) => {
+                buf = Buffer.concat([buf, chunk]);
+                while (buf.length >= 2) {
+                  const opcode = buf[0] & 0x0f;
+                  let len = buf[1] & 0x7f;
+                  let offset = 2;
+                  if (len === 126) {
+                    if (buf.length < 4) return;
+                    len = buf.readUInt16BE(2);
+                    offset = 4;
+                  } else if (len === 127) {
+                    if (buf.length < 10) return;
+                    len = Number(buf.readBigUInt64BE(2));
+                    offset = 10;
+                  }
+                  if (buf.length < offset + len) return;
+                  const payload = buf.subarray(offset, offset + len);
+                  buf = buf.subarray(offset + len);
+                  if (opcode === 0x8) {
+                    socket.end();
+                    return;
+                  }
+                  if (opcode === 0x1 && api.onmessage) {
+                    api.onmessage({ data: payload.toString('utf8') });
+                  }
+                }
+              });
+              resolve(api);
+            });
+            req.end();
+          });
+        }
+
         async function driveBrowser(browserWsUrl) {
-          const bws = new WebSocket(browserWsUrl);
-          await new Promise((res, rej) => { bws.onopen = res; bws.onerror = rej; });
+          const bws = await connectCdpWebSocket(browserWsUrl);
           let msgId = 1;
           const pending = new Map();
           const events = [];
